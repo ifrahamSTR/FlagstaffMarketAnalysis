@@ -33,7 +33,7 @@
       const wait = 1100 - (Date.now() - last);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       last = Date.now();
-      const params = new URLSearchParams({ q, format: "jsonv2", limit: "1", countrycodes: "us", addressdetails: "1", viewbox: "-121.55,44.20,-121.15,43.88", bounded: "1" });
+      const params = new URLSearchParams({ q, format: "jsonv2", limit: "1", countrycodes: "us", addressdetails: "1", viewbox: "-112.10,35.50,-111.20,34.85", bounded: "1" });
       const r = await fetch("https://nominatim.openstreetmap.org/search?" + params, { headers: { "Accept-Language": "en" }, referrerPolicy: "strict-origin-when-cross-origin" });
       if (!r.ok) throw new Error("OpenStreetMap lookup failed (" + r.status + ")");
       const js = await r.json();
@@ -48,15 +48,17 @@
     return p;
   };
 
-  A.lookupFor = async function (p) {
-    UW.toast("Looking up " + p.address + " on OpenStreetMap…");
+  // Looks the address up and sets the pin. Never forces the map: with no match you place the pin yourself later
+  // (the "Place pin on the map" button on the card, or the banner above the map).
+  A.lookupFor = async function (p, quiet) {
+    if (!quiet) UW.toast("Looking up " + p.address + " on OpenStreetMap…");
     try {
       const g = await A.geocode(p.address);
-      if (!g) { UW.toast("OpenStreetMap has no match. Click the map to place the pin.", "warn"); UW.mapApi.startPlace(p.id); return; }
+      if (!g) { UW.toast("OpenStreetMap has no match for " + p.street + ". It stays in the list; place the pin on the map whenever you like.", "warn"); return; }
       UW.setPropertyField(p.id, "pin", g);
-      UW.toast(g.approximate ? "OpenStreetMap only knows the street. Drag the pin to the house." : "Pin placed from OpenStreetMap.", g.approximate ? "warn" : "");
-      if (g.approximate) UW.mapApi.startPlace(p.id); else UW.mapApi.reveal(p.id);
-    } catch (e) { UW.toast(e.message + ". Click the map to place the pin.", "warn"); UW.mapApi.startPlace(p.id); }
+      UW.toast(g.approximate ? "OpenStreetMap only knows the street, so the pin is on the street. Use Adjust pin to move it to the house." : "Pin placed from OpenStreetMap.", g.approximate ? "warn" : "");
+      if (!g.approximate && !quiet) UW.mapApi.reveal(p.id);
+    } catch (e) { UW.toast(e.message + ". It stays in the list; place the pin on the map whenever you like.", "warn"); }
   };
 
   // ---------------------------------------------------------------------------
@@ -114,7 +116,7 @@
         (t.blank ? "Blank sheet: the team’s financing assumptions only" : E(t.street) + " · file " + E(t.label)) + (t === defTpl ? " (default)" : "") + "</option>").join("") + '</select><p class="uw-hint">' +
         "Copies the sheet’s financing, OPEX and setup items, and its comp-table layout. Revenue cases and comps start empty.</p></div>") +
       '<div class="uw-field"><span class="uw-flabel">Location</span><div class="uw-locrow"><button type="button" class="uw-btn uw-btn--small" data-act="find">Find on the map</button><span id="f-loc" class="uw-hint" aria-live="polite">' +
-      (found ? locText(found) : "Not looked up yet. If OpenStreetMap can’t find it, you’ll click the map to place it.") + "</span></div></div>" +
+      (found ? locText(found) : "Not looked up yet. It is looked up when you save; if OpenStreetMap can’t find it, you can place the pin later.") + "</span></div></div>" +
       '<p class="uw-error" id="f-err" role="alert" hidden></p></div>' +
       '<div class="uw-dlg__foot"><button type="button" class="uw-btn uw-btn--ghost" data-act="close">Cancel</button><button type="submit" class="uw-btn uw-btn--primary">' + (editing ? "Save changes" : "Add listing") + "</button></div></form>";
     dlg.showModal();
@@ -154,8 +156,8 @@
       b.disabled = true;
       try {
         found = await A.geocode(addr);
-        out.innerHTML = found ? locText(found) : '<span class="uw-warn">No match on OpenStreetMap.</span> After you save, click the map to place it.';
-      } catch (err) { out.innerHTML = '<span class="uw-warn">' + E(err.message) + ".</span> After you save, click the map to place it."; }
+        out.innerHTML = found ? locText(found) : '<span class="uw-warn">No match on OpenStreetMap.</span> You can still save it and place the pin later.';
+      } catch (err) { out.innerHTML = '<span class="uw-warn">' + E(err.message) + ".</span> You can still save it and place the pin later."; }
       b.disabled = false;
     }
   }
@@ -204,9 +206,10 @@
     UW.ui.expanded.add(id);
     UW.cardsApi.renderList();
     // A new listing shows on the map but doesn't take it over: you stay in the overview until you click it.
-    if (!found && !UW.property(id).geo) UW.mapApi.startPlace(id, address);
-    else if (found && found.approximate) UW.mapApi.startPlace(id, address);
-    else { document.getElementById("uw-map").scrollIntoView({ behavior: "smooth", block: "start" }); UW.mapApi.reveal(id); }
+    // Adding never forces the map. No pin yet: look the address up quietly in the background (the listing is already in
+    // the list and works without a pin); if that finds nothing, the pin can be placed whenever you like.
+    if (found && !found.approximate) { document.getElementById("uw-map").scrollIntoView({ behavior: "smooth", block: "start" }); UW.mapApi.reveal(id); }
+    else if (!UW.property(id).geo) A.lookupFor(UW.property(id), true);
     const sz = sizeUsed && (sizeUsed.beds || sizeUsed.sqft) ? " OPEX defaults: " + [sizeUsed.beds ? sizeUsed.beds + " BR" : null, sizeUsed.sqft ? "up to " + sizeUsed.sqft.toLocaleString("en-US") + " sqft" : null].filter(Boolean).join(", ") + "." : "";
     UW.toast(editing ? "Saved" : "Added " + common.street + "." + sz + " Saved in this browser; use Export to share it.");
   }

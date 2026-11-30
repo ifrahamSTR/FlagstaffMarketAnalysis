@@ -91,7 +91,7 @@ console.log("\n1a. ZILLOW SEARCH STRIP\n");
   q = bounds(await href());
   check(q.mapBounds.south === kb[0] && q.mapBounds.east === kb[3] && q.filterState.beds.min === 3 && q.filterState.baths.min === 2, "Kachina Village + 3 beds + 2 baths: its own frame and both minimums in the link");
   await page.selectOption(".uw-zs [data-z=where]", "view");
-  await ev(() => UW.mapApi.map.setView([35.199, -111.652], 14, { animate: false }));
+  await ev(() => { UW.mapApi.map.setView([35.199, -111.652], 14, { animate: false }); });
   await page.waitForTimeout(300);
   await page.hover(".uw-zs [data-z=go]");
   const mv = await ev(() => { const b = UW.mapApi.map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; });
@@ -117,7 +117,7 @@ await page.waitForTimeout(200);
 check(await ev(() => UW.matchSet.size === UW.listings.filter((l) => (l.bedrooms === 3 || l.bedrooms === 4) && l.baths === 2).length), "chips combine: 3 or 4 BR, 2 BA");
 await page.click('.uw-qchip[data-g="beds"][data-v="4"]');
 await page.evaluate(() => document.getElementById("uw-map").scrollIntoView());
-await ev(() => UW.mapApi.map.setView([35.199, -111.652], 14, { animate: false }));
+await ev(() => { UW.mapApi.map.setView([35.199, -111.652], 14, { animate: false }); });
 await page.waitForTimeout(800);
 const dotsAt = await ev(() => { const m = UW.mapApi.map, r = m.getContainer().getBoundingClientRect(), out = [], all = UW.listings.map((l) => [l, m.latLngToContainerPoint([l.lat, l.lng])]);
   for (const [l, p] of all) { if (!UW.matchSet.has(l.id) || p.x < 340 || p.x > r.width - 60 || p.y < 60 || p.y > r.height - 90) continue;
@@ -300,7 +300,13 @@ await page.fill("#f-baths", "2");
 await page.fill("#f-sqft", "1800");
 await page.click("details.uw-dlg__more summary");
 await page.check("#f-tub");
+await page.route(/nominatim\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));  // the lookup finds nothing
 await page.click(".uw-dlg__foot button[type=submit]");
+await page.waitForTimeout(600);
+check(await page.locator("#uw-place-bar:not([hidden])").count() === 0 && await ev(() => !!UW.property("z99999999")), "adding a listing the lookup can't find does NOT force the map: it is saved and in the list, no pin-placing bar");
+// The pin is placed later, from the card's button.
+await ev(() => { UW.ui.expanded.add("z99999999"); UW.ui.cardTab["z99999999"] = "property"; UW.cardsApi.renderCard("z99999999"); });
+await page.click("#uw-card-z99999999 [data-act=pin]");
 await page.waitForSelector("#uw-place-bar:not([hidden])");
 // Let the map finish flying (a click mid-animation can miss), then place the pin by the
 // Kachina Village homes, by clicking the map there.
