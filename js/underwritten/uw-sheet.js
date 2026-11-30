@@ -35,7 +35,11 @@
     });
   }
   function grid(text, p, v) {
-    const out = pristine(p, v) ? text : UWCsv.exportSheet(text, modelOf(p, v));
+    // The CSV is shown as written only when its comp rows already read filled-first, revenue high to low; otherwise
+    // the comp table is rewritten in that order (every other row is byte-identical either way).
+    let asIs = pristine(p, v);
+    if (asIs) { const pr = UWCsv.parse(text).rows; asIs = UWCsv.compsInOrder(pr, UWCsv.locate(pr), v.comps || []); }
+    const out = asIs ? text : UWCsv.exportSheet(text, modelOf(p, v));
     const rows = UWCsv.parse(out).rows.map((r) => { const a = r.slice(0, NCOL); while (a.length < NCOL) a.push(""); return a; });
     const L = UWCsv.locate(rows);
     return { rows, L, calc: calcCells(rows, L), slots: L.setup.last - L.setup.first + 1 };

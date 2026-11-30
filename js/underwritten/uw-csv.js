@@ -261,6 +261,15 @@
     return comps.map((c, i) => [c, i]).sort((a, b) => v(b[0].revenue) - v(a[0].revenue) || v(b[0].adr) - v(a[0].adr) || a[1] - b[1]).map((x) => x[0]);
   }
 
+  /** True when a sheet's comp rows (parsed rows + locate()) already read as the filled rows first, no gaps, in sortComps order. */
+  function compsInOrder(rows, L, comps) {
+    const want = sortComps(comps).map((c) => String(c.url || "").trim());
+    const have = [];
+    for (let i = L.comps.first; i <= L.comps.last; i++) have.push(String((rows[i] || [])[L.comps.col] || "").trim());
+    const filled = have.filter(Boolean);
+    return have.slice(0, filled.length).every(Boolean) && filled.length === want.length && filled.every((u, k) => u === want[k]);
+  }
+
   // Tab-separated comp rows for pasting into the sheet (no header), always revenue-descending;
   // the amenity columns in the order of the target sheet's header (flags), else the standard order.
   function compsTSV(comps, flags) {
@@ -271,5 +280,5 @@
       .concat(flags.map((f) => (c.flags && c.flags[f] ? 1 : 0)), [clean(c.notes)]).join("\t")).join("\n");
   }
 
-  return { COMP_HEADER, SHEET_FLAGS, FLAG_COL, flagsOfHeader, parse, serializeRow, locate, placeSetup, exportSheet, amortBlock, compsTSV, sortComps, acct, pctCell, dollars2 };
+  return { COMP_HEADER, SHEET_FLAGS, FLAG_COL, flagsOfHeader, parse, serializeRow, locate, placeSetup, exportSheet, amortBlock, compsTSV, compsInOrder, sortComps, acct, pctCell, dollars2 };
 });
