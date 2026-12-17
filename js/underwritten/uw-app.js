@@ -20,7 +20,7 @@
 /* global UWMath, UWGeo, UWCsv, UWRules */
 (function () {
   const UW = (window.UW = {});
-  UW.VERSION = "20261217-gs2";
+  UW.VERSION = "20261218-gs3";
   const LS_KEY = "flagstaffUW.v1";
 
   // ---------------------------------------------------------------------------

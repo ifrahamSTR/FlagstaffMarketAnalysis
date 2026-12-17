@@ -916,3 +916,7 @@ td.sh-in.sh-block { vertical-align: top !important; }
 .uw-gsbar a { text-decoration: none; }
 .uw-gsbar a:hover { text-decoration: underline; }
 .uw-gsbar .uw-linkbtn { margin-left: auto; }
+
+/* "Open Google Sheet" button in the header nav (uw-gsheet.js headerButton) */
+.site-nav a.uw-gsbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #188038; border-radius: 8px; background: #188038; color: #fff; font-weight: 600; white-space: nowrap; }
+.site-nav a.uw-gsbtn:hover { background: #12652d; border-color: #12652d; color: #fff; }

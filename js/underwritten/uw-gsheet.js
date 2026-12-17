@@ -165,8 +165,21 @@
     const host = document.getElementById("uw-gsheet");
     if (host) host.innerHTML = G.barHtml();
   };
+  // "Open Google Sheet" button at the top, in the page header's nav: the workbook (Main_Sheet) in a new tab.
+  G.headerButton = function () {
+    const nav = document.querySelector(".site-nav");
+    if (!nav || !G.on() || nav.querySelector(".uw-gsbtn")) return;
+    const a = document.createElement("a");
+    a.className = "uw-gsbtn";
+    a.href = cfg().mainGid != null ? G.url(cfg().mainGid) : cfg().url;
+    a.target = "_blank"; a.rel = "noopener";
+    a.title = "Open " + cfg().title + " in Google Sheets";
+    a.innerHTML = '<span aria-hidden="true">▦</span> Open Google Sheet <span aria-hidden="true">↗</span>';
+    nav.appendChild(a);
+  };
   G.init = function () {
     G.renderBar();
+    G.headerButton();
     document.addEventListener("click", (e) => { const b = e.target.closest("[data-gs='connect']"); if (b) G.connect(); });
   };
 })();
