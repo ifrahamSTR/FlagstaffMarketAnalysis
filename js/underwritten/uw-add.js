@@ -182,8 +182,14 @@
     let id, sizeUsed = null;
     if (editing) {
       id = editing.id;
-      const inputs = UW.clone(editing.listing.inputs);
+      let inputs = UW.clone(editing.listing.inputs);
       inputs.price = price;
+      // A changed bedroom count or size moves the OPEX lines that still hold their size default (as the sheet's
+      // Bedrooms / Sq Ft cells do); lines typed over keep their amounts.
+      const was = editing.listing.facts || {}, bedsOf = (f) => (f.projBeds != null ? f.projBeds : f.beds), size = {};
+      if (bedsOf(was) !== bedsOf(facts)) size.beds = bedsOf(facts);
+      if (was.sqft !== facts.sqft) size.sqft = facts.sqft;
+      if (Object.keys(size).length) inputs = UWRules.applySize(inputs, size);
       UW.updateListing(id, Object.assign(common, { inputs }, found ? { pin: found } : {}));
     } else {
       const t = UW.templates.find((x) => x.file === g("f-tpl").value);
@@ -192,9 +198,10 @@
       inputs.price = price;
       inputs.revenue = { low: null, mid: null, high: null };
       inputs.setup = UWRules.withStandardSetup(inputs.setup);  // the five lines every sheet carries
-      // Every OPEX line priced, never empty. A blank-template listing takes the size defaults: cleaning, CapEx,
-      // insurance, supplies and software by bedrooms (projected, else as listed), internet, pest control and
-      // utilities by sqft. A listing copied from an underwritten sheet keeps that sheet's own amounts.
+      // Every OPEX line priced, never empty. A blank-template listing takes the size defaults (the sheet's OPEX
+      // Defaults tab): cleaning, turns, CapEx, insurance, supplies, software and property taxes by bedrooms
+      // (projected, else as listed), internet, pest control and utilities by sqft; the size is kept as the
+      // sheet's Bedrooms / Sq Ft. A listing copied from an underwritten sheet keeps that sheet's own amounts.
       if (t.blank) { const sd = UWRules.withSizeDefaults(inputs, { beds: facts.projBeds != null ? facts.projBeds : facts.beds, sqft: facts.sqft }); Object.assign(inputs, sd.inputs); sizeUsed = sd.used; }
       else Object.assign(inputs, UWRules.withStandardOpex(inputs));
       id = za.zpid ? "z" + za.zpid : "n" + Date.now().toString(36);

@@ -1,0 +1,21 @@
+OPEX defaults by size,,,,,,,
+"Flagstaff uses the Asheville, NC tables (supplied 2026-12-17); Property Taxes are $300 a month up to 3 bedrooms and $400 from 4. Every tab made from Template reads this tab: set Bedrooms and Sq Ft on the tab (K12 and L12) and its OPEX lines follow. Type a number over a line on a tab to set it by hand. Bedrooms 1-7 (a studio counts as 1, 8+ as 7); Sq Ft uses the smallest row that covers the home, and anything over 4,500 uses the 4,500 row. ""Not set"" is used while Bedrooms or Sq Ft is blank. The underwriting page reads this tab too (scripts/sync_gsheet.py).",,,,,,,
+,,,,,,,
+Bedrooms,Cleaning Fee,CapEx Reserve,Insurance (HOI),Supplies,Software,Turns,Property Taxes (Monthly)
+1,$125,$300,$200,$125,$0,8.5,$300
+2,$150,$325,$200,$125,$0,8,$300
+3,$175,$350,$250,$175,$0,7,$300
+4,$225,$400,$300,$205,$0,6.5,$400
+5,$285,$500,$350,$250,$0,5.75,$400
+6,$325,$600,$425,$300,$0,5,$400
+7,$400,$700,$500,$330,$0,5,$400
+Not set,$275,$500,$600,$250,$0,6,$400
+,,,,,,,
+Sq Ft (up to),Internet,Pest Control,Utilities,,,,
+"1,000",$100,$60,$350,,,,
+"1,500",$100,$60,$425,,,,
+"2,000",$100,$60,$500,,,,
+"2,750",$100,$75,$600,,,,
+"3,500",$125,$75,$700,,,,
+"4,500",$150,$75,$800,,,,
+Not set,$100,$50,$500,,,,

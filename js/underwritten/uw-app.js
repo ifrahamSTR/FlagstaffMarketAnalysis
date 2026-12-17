@@ -20,7 +20,7 @@
 /* global UWMath, UWGeo, UWCsv, UWRules */
 (function () {
   const UW = (window.UW = {});
-  UW.VERSION = "20261217-gs1";
+  UW.VERSION = "20261217-gs2";
   const LS_KEY = "flagstaffUW.v1";
 
   // ---------------------------------------------------------------------------
@@ -105,6 +105,7 @@
     const get = (p) => fetch(p + "?v=" + UW.VERSION).then((r) => { if (!r.ok) throw new Error(p + ": " + r.status); return r.json(); });
     const [comps, geo, uw] = await Promise.all([get("data/comps.json"), get("data/geo.json"), get("data/underwritten.json")]);
     UW.data = { comps, geo, uw };
+    UWRules.setOpexTables(uw.opexTables);  // OPEX by bedrooms / sqft: the Google Sheet's OPEX Defaults tab
     UW.LOC_COLORS = comps.locColors;
     UW.MIN_REV = comps.minRevDefault;
     UW.ui.filtersByMode = { location: UW.defaultFilters("location"), amenity: UW.defaultFilters("amenity") };

@@ -4,5 +4,6 @@
   "mainTab": "Main_Sheet",
   "templateTab": "Template",
   "firstTab": 101,
-  "bridgeUrl": ""
+  "bridgeUrl": "",
+  "defaultsTab": "OPEX Defaults"
 }

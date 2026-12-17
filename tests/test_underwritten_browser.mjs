@@ -463,14 +463,35 @@ await ev((pid) => { const v = UW.property(pid).versions[0]; const inp = JSON.par
 const g1 = await ev((pid) => UW.property(pid).versions[0].outputs.cases.mid.coc, pid);
 const ox = await ev((pid) => { const v = UW.property(pid).versions[0]; return { m: v.outputs.opexMonthly, lines: v.inputs.opex.filter((o) => !o.cleaning && o.amount == null).length }; }, pid);
 const sd = await ev((pid) => { const v = UW.property(pid).versions[0].inputs, g = (l) => v.opex.find((o) => /^\s*/.test(o.label) && o.label.trim().toLowerCase() === l).amount; return [v.cleaningCost, v.cleaningTurns, g("capex reserve"), g("insurance hoi"), g("household supplies"), g("internet"), g("pest control"), g("utilities")]; }, pid);
-check(sd.join() === [175, 7, 350, 250, 175, 100, 60, 525].join(), "3 BR / 1,800 sqft size defaults: cleaning $175 x 7 turns, CapEx $350, insurance $250, supplies $175; internet $100, pest $60, utilities $525 (the 2,000 sqft row): " + sd.join(", "));
-check(g1 != null && ox.m === 3885 && ox.lines === 0, "revenue entered: cash on cash computes straight away; OPEX $" + ox.m + "/month with the size defaults, no empty line");
+// Expected from the market's own tables (the Google Sheet's OPEX Defaults tab, in data/underwritten.json).
+const want = await ev(() => { const T = UW.data.uw.opexTables, b = T.beds["3"], q = T.sqft.find((t) => 1800 <= t.sqft) || T.sqft[T.sqft.length - 1];
+  return { sd: [b.cleaning, b.turns, b.capex, b.insurance, b.supplies, q.internet, q.pest, q.utilities, b.taxes, 3, 1800], q: q.sqft,
+    m: 200 + 100 + q.internet + q.utilities + q.pest + b.software + b.supplies + b.taxes + b.insurance + b.capex + b.cleaning * b.turns }; });
+const sd2 = sd.concat(await ev((pid) => { const v = UW.property(pid).versions[0].inputs; return [v.opex.find((o) => /property taxes/i.test(o.label)).amount, v.opexBeds, v.opexSqft]; }, pid));
+check(sd2.join() === want.sd.join(), "3 BR / 1,800 sqft size defaults from the OPEX Defaults tab (the 3 BR row and the " + want.q + " sqft row; taxes $300 / $400; the size kept as Bedrooms / Sq Ft): " + sd2.join(", "));
+check(g1 != null && ox.m === want.m && ox.lines === 0, "revenue entered: cash on cash computes straight away; OPEX $" + ox.m + "/month with the size defaults (want $" + want.m + "), no empty line");
 await ev((pid) => { const v = UW.property(pid).versions[0]; const inp = JSON.parse(JSON.stringify(v.inputs)); inp.opex.find((o) => /Utilities/i.test(o.label)).amount = 400; UW.setInputs(pid, "Draft", inp); }, pid);
 const g2 = await ev((pid) => { const v = UW.property(pid).versions[0]; return { coc: v.outputs.cases.mid.coc, missing: !!v.outputs.opexMissing }; }, pid);
 check(g2.coc != null && !g2.missing, "editing an OPEX line recalculates cash on cash (" + (g2.coc * 100).toFixed(2) + "% mid)");
 await ev((pid) => { UW.ui.cardTab[pid] = "sheet"; UW.ui.expanded.add(pid); UW.cardsApi.renderCard(pid); }, pid);
 await page.waitForTimeout(800);
 check(await page.locator("#uw-card-" + pid).isVisible(), "the target's card renders with its Sheet tab");
+
+// Bedrooms / Sq Ft on the Sheet tab (K12:L12, as on the Google Template): the OPEX lines still at their size default follow; Utilities, typed over above, stays.
+{
+  const sz = (k) => page.locator("#uw-card-" + pid + ' input[data-sh="' + k + '"]');
+  const opexIn = (label) => page.locator("#uw-card-" + pid + ' input[data-sh="opex"]').evaluateAll((els, l) => { const v = UW.property(document.querySelector(".uw-card[data-pid]") && els[0].closest(".uw-card").dataset.pid).versions[0].inputs;
+    const k = v.opex.findIndex((o) => o.label.trim().toLowerCase() === l); const el = els.find((e) => +e.dataset.k === k); return el ? el.value : null; }, label);
+  check(await sz("opexBeds").count() === 1 && await sz("opexBeds").inputValue() === "3" && await sz("opexSqft").inputValue() === "1,800", "the Sheet tab shows Bedrooms 3 and Sq Ft 1,800 as inputs above Cleaning Cost / # of Turns");
+  await sz("opexBeds").fill("5"); await sz("opexBeds").press("Tab"); await page.waitForTimeout(250);
+  await sz("opexSqft").fill("4000"); await sz("opexSqft").press("Tab"); await page.waitForTimeout(250);
+  const got = await ev((pid) => { const v = UW.property(pid).versions[0].inputs, g = (l) => v.opex.find((o) => o.label.trim().toLowerCase() === l).amount, T = UW.data.uw.opexTables;
+    return { ok: v.opexBeds === 5 && v.opexSqft === 4000 && g("insurance hoi") === T.beds["5"].insurance && g("property taxes (monthly)") === T.beds["5"].taxes && v.cleaningCost === T.beds["5"].cleaning &&
+      v.cleaningTurns === T.beds["5"].turns && g("internet") === (T.sqft.find((t) => 4000 <= t.sqft) || T.sqft[T.sqft.length - 1]).internet && g("utilities") === 400,
+      ins: g("insurance hoi"), net: g("internet"), util: g("utilities") }; }, pid);
+  const shownIns = await opexIn("insurance hoi");
+  check(got.ok && shownIns === String(got.ins), "Bedrooms 5 / Sq Ft 4,000: insurance $" + got.ins + " (shown " + shownIns + "), internet $" + got.net + " follow the tables; Utilities stays at the typed $" + got.util);
+}
 
 // The comp table in the Sheet tab is editable, cell by cell.
 {

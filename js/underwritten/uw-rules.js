@@ -353,16 +353,17 @@
   }
 
   // Standard OPEX lines (monthly), rows 5-19 of the sheet's OPEX block. Every new sheet made on
-  // this page carries all fifteen with a value, never empty: Galveston file 101's amounts, rounded
-  // (property taxes $924 -> $900), $0 where 101 left a line blank, and cleaning at 101's $275 x 6
-  // turns. A line the starting sheet already prices keeps its own amount. "std" marks a default
+  // this page carries all fifteen with a value, never empty: Galveston file 101's amounts, rounded,
+  // $0 where 101 left a line blank, property taxes $400 (the user, 2026-12-17: "300 or 400 and not
+  // 900") and cleaning at 101's $275 x 6 turns. The size-driven lines take the "Not set" rows of the
+  // sheet's OPEX Defaults tab once setOpexTables has run. A line the starting sheet already prices keeps its own amount. "std" marks a default
   // the page filled in, so a $0 is written as the sheet's "$ -" rather than a blank cell.
   const STANDARD_OPEX = [
     { label: "Internet", amount: 100 }, { label: "Utilities", amount: 500 }, { label: "Pest Control", amount: 50 },
     { label: "Pool/Hot Tub Maintenance", amount: 200 }, { label: "Outdoor/Landscaping", amount: 100 },
     { label: "Software", amount: 0, note: "Keep at zero" }, { label: "Household Supplies", amount: 250 },
     { label: "Cleaning", amount: null, cleaning: true }, { label: "Other", amount: 0 },
-    { label: "Property Taxes (Monthly)", amount: 900 }, { label: "Insurance HOI", amount: 600 }, { label: "CapEx Reserve", amount: 500 },
+    { label: "Property Taxes (Monthly)", amount: 400 }, { label: "Insurance HOI", amount: 600 }, { label: "CapEx Reserve", amount: 500 },
     { label: "MISC", amount: 0 }, { label: "HOA fees", amount: 0 }, { label: "PMI", amount: 0 },
   ];
   const STANDARD_CLEANING = { cost: 275, turns: 6 };
@@ -398,46 +399,96 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Flagstaff defaults by size (the user's tables, 2026-11-26; supplied under the "Blue Ridge, GA" name):
-  //  - by bedrooms: cleaning cost per turn, turns a year, CapEx reserve, insurance (HOI), household supplies, software;
-  //  - by property size (sqft): internet, pest control, utilities.
-  // Bedrooms: 1-7, a studio counts as 1 and 8+ as 7. Size: the smallest row whose sqft covers the home
-  // (1,800 sqft -> the 2,000 row), anything over 4,500 uses the 4,500 row. Used only for a new listing
-  // from the blank template; every value stays editable on the Sheet tab.
+  // Defaults by size: the market's tables from its Google Sheet's "OPEX Defaults" tab (Boise: Knoxville, TN;
+  // Teton Valley: Shenandoah Valley, VA; Flagstaff: Asheville, NC; supplied 2026-12-17; taxes $300 up to
+  // 3 BR, $400 from 4). scripts/sync_gsheet.py downloads the tab, the build puts it in
+  // data/underwritten.json (opexTables) and the page passes it to setOpexTables. The sheet's Template
+  // prices the same lines with formulas over the same tab, from its Bedrooms (K12) and Sq Ft (L12) cells:
+  //  - by bedrooms: cleaning cost per turn, turns a year, CapEx reserve, insurance (HOI), household
+  //    supplies, software, property taxes. 1-7: a studio counts as 1 and 8+ as 7;
+  //  - by sqft: internet, pest control, utilities. The smallest row that covers the home (1,800 sqft ->
+  //    the 2,000 row); anything over the last row uses the last row;
+  //  - a blank size uses the tab's "Not set" row.
+  // A line follows the size while it holds the default for the current size; once typed over it stays.
   // ---------------------------------------------------------------------------
-  const OPEX_BY_BEDROOMS = {
-    1: { cleaning: 125, capex: 300, insurance: 200, supplies: 125, software: 0, turns: 8.5 },
-    2: { cleaning: 150, capex: 325, insurance: 200, supplies: 125, software: 0, turns: 8 },
-    3: { cleaning: 175, capex: 350, insurance: 250, supplies: 175, software: 0, turns: 7 },
-    4: { cleaning: 225, capex: 400, insurance: 300, supplies: 205, software: 0, turns: 6.25 },
-    5: { cleaning: 275, capex: 500, insurance: 350, supplies: 250, software: 0, turns: 5.5 },
-    6: { cleaning: 350, capex: 600, insurance: 400, supplies: 300, software: 0, turns: 5 },
-    7: { cleaning: 400, capex: 700, insurance: 450, supplies: 330, software: 0, turns: 5 },
+  const BED_LINES = { capex: "CapEx Reserve", insurance: "Insurance HOI", supplies: "Household Supplies", software: "Software", taxes: "Property Taxes (Monthly)" };
+  const SQFT_LINES = { internet: "Internet", pest: "Pest Control", utilities: "Utilities" };
+  let OPEX_TABLES = null;
+  function setOpexTables(t) {
+    OPEX_TABLES = t && t.beds && t.sqft ? t : null;
+    if (!OPEX_TABLES) return;
+    const nb = OPEX_TABLES.bedsNotSet, ns = OPEX_TABLES.sqftNotSet;
+    const std = (label, v) => { const s = STANDARD_OPEX.find((x) => setupKey(x.label) === setupKey(label)); if (s && v != null) s.amount = v; };
+    if (nb) { Object.keys(BED_LINES).forEach((k) => std(BED_LINES[k], nb[k])); STANDARD_CLEANING.cost = nb.cleaning; STANDARD_CLEANING.turns = nb.turns; }
+    if (ns) Object.keys(SQFT_LINES).forEach((k) => std(SQFT_LINES[k], ns[k]));
+  }
+  const getOpexTables = () => OPEX_TABLES;
+  const sizeNum = (x) => (x == null || x === "" || isNaN(Number(x)) ? null : Number(x));
+  const bedRow = (beds) => (sizeNum(beds) == null ? null : Math.min(7, Math.max(1, Math.round(Number(beds)))));
+  const bedTier = (beds) => (OPEX_TABLES && bedRow(beds) != null ? OPEX_TABLES.beds[String(bedRow(beds))] || null : null);
+  const sqftTier = (sqft) => {
+    const n = sizeNum(sqft);
+    if (!OPEX_TABLES || n == null || n <= 0) return null;
+    const rows = OPEX_TABLES.sqft;
+    return rows.find((t) => n <= t.sqft) || rows[rows.length - 1];
   };
-  const OPEX_BY_SQFT = [
-    { sqft: 1000, internet: 100, pest: 60, utilities: 325 }, { sqft: 1500, internet: 100, pest: 60, utilities: 425 },
-    { sqft: 2000, internet: 100, pest: 60, utilities: 525 }, { sqft: 2750, internet: 100, pest: 75, utilities: 625 },
-    { sqft: 3500, internet: 125, pest: 75, utilities: 700 }, { sqft: 4500, internet: 150, pest: 75, utilities: 825 },
-  ];
-  const bedTier = (beds) => (beds == null || isNaN(beds) ? null : OPEX_BY_BEDROOMS[Math.min(7, Math.max(1, Math.round(beds)))]);
-  const sqftTier = (sqft) => (sqft == null || isNaN(sqft) || sqft <= 0 ? null : OPEX_BY_SQFT.find((t) => sqft <= t.sqft) || OPEX_BY_SQFT[OPEX_BY_SQFT.length - 1]);
+  /** What the sheet's formulas give for a size: {lines: {label: amount}, cleaningCost, cleaningTurns}; null without tables. */
+  function sizeDefaults(size) {
+    if (!OPEX_TABLES) return null;
+    const b = bedTier(size && size.beds) || OPEX_TABLES.bedsNotSet, q = sqftTier(size && size.sqft) || OPEX_TABLES.sqftNotSet;
+    const lines = {};
+    Object.keys(BED_LINES).forEach((k) => { lines[BED_LINES[k]] = b[k]; });
+    Object.keys(SQFT_LINES).forEach((k) => { lines[SQFT_LINES[k]] = q[k]; });
+    return { lines, cleaningCost: b.cleaning, cleaningTurns: b.turns };
+  }
+  const sizeOf = (inputs) => ({ beds: sizeNum(inputs && inputs.opexBeds), sqft: sizeNum(inputs && inputs.opexSqft) });
+  const lineDefault = (d, label) => { const k = Object.keys(d.lines).find((l) => setupKey(l) === setupKey(label)); return k == null ? undefined : d.lines[k]; };
   /**
-   * Inputs for a new blank-template listing with the size defaults on top of the standard ones:
-   * cleaning cost and turns, CapEx, insurance, supplies and software from the bedrooms; internet,
-   * pest control and utilities from the sqft. A missing size leaves those lines at the generic defaults.
-   * Returns {inputs, used: {beds, sqft}} (used = the rows applied, for the message shown).
+   * Inputs for a new blank-template listing with the size defaults on top of the standard ones, and the size kept
+   * (opexBeds / opexSqft) so the Sheet tab and the Google tab show it. A missing size uses the "Not set" rows.
+   * Returns {inputs, used: {beds, sqft}} (used = the table rows applied, for the message shown).
    */
   function withSizeDefaults(inputs, size) {
-    const out = withStandardOpex(inputs), bt = bedTier(size && size.beds), st = sqftTier(size && size.sqft);
-    const put = (label, amount) => { out.opex.filter((o) => setupKey(o.label) === setupKey(label)).forEach((o) => Object.assign(o, { amount, std: 1 })); };
-    if (bt) {
-      put("CapEx Reserve", bt.capex); put("Insurance HOI", bt.insurance); put("Household Supplies", bt.supplies); put("Software", bt.software);
-      out.cleaningCost = bt.cleaning; out.cleaningTurns = bt.turns;
+    const out = withStandardOpex(inputs), d = sizeDefaults(size);
+    out.opexBeds = sizeNum(size && size.beds);
+    out.opexSqft = sizeNum(size && size.sqft);
+    if (d) {
+      out.opex.forEach((o) => { const v = lineDefault(d, o.label); if (v !== undefined && !o.cleaning) Object.assign(o, { amount: v, std: 1 }); });
+      out.cleaningCost = d.cleaningCost; out.cleaningTurns = d.cleaningTurns;
     }
-    if (st) { put("Internet", st.internet); put("Pest Control", st.pest); put("Utilities", st.utilities); }
-    return { inputs: out, used: { beds: bt ? Math.min(7, Math.max(1, Math.round(size.beds))) : null, sqft: st ? st.sqft : null } };
+    const bt = bedTier(size && size.beds), st = sqftTier(size && size.sqft);
+    return { inputs: out, used: { beds: bt ? bedRow(size.beds) : null, sqft: st ? st.sqft : null } };
   }
+  /**
+   * New Bedrooms / Sq Ft for inputs: every size-driven line (and the cleaning cost and turns) that still holds the
+   * default for the old size moves to the default for the new one; a line typed over keeps its amount, as on the sheet.
+   */
+  function applySize(inputs, size) {
+    const out = Object.assign({}, inputs, { opex: (inputs.opex || []).map((o) => Object.assign({}, o)) });
+    const before = sizeDefaults(sizeOf(inputs));
+    const next = { beds: size.beds !== undefined ? sizeNum(size.beds) : sizeNum(inputs.opexBeds), sqft: size.sqft !== undefined ? sizeNum(size.sqft) : sizeNum(inputs.opexSqft) };
+    out.opexBeds = next.beds; out.opexSqft = next.sqft;
+    const after = sizeDefaults(next);
+    if (!before || !after) return out;
+    const same = (a, b) => a != null && b != null && Math.abs(Number(a) - Number(b)) < 1e-9;
+    out.opex.forEach((o) => {
+      const was = lineDefault(before, o.label);
+      if (was === undefined || o.cleaning) return;
+      if (same(o.amount, was)) o.amount = lineDefault(after, o.label);
+    });
+    if (same(out.cleaningCost, before.cleaningCost)) out.cleaningCost = after.cleaningCost;
+    if (same(out.cleaningTurns, before.cleaningTurns)) out.cleaningTurns = after.cleaningTurns;
+    return out;
+  }
+  /** Whether a size-driven value equals what the sheet's formula gives for these inputs' size (key: an OPEX label, "cleaningCost" or "cleaningTurns"). */
+  function followsSize(inputs, key, value) {
+    const d = sizeDefaults(sizeOf(inputs));
+    if (!d) return false;
+    const want = key === "cleaningCost" || key === "cleaningTurns" ? d[key] : lineDefault(d, key);
+    return want !== undefined && value != null && Math.abs(Number(value) - Number(want)) < 1e-9;
+  }
+  const isSizeLine = (label) => [...Object.values(BED_LINES), ...Object.values(SQFT_LINES)].some((l) => setupKey(l) === setupKey(label));
 
-  return { MY_TIERS, myCompRow, OPEX_BY_BEDROOMS, OPEX_BY_SQFT, bedTier, sqftTier, withSizeDefaults, STANDARD_OPEX, STANDARD_CLEANING, withStandardOpex, STANDARD_SETUP, withStandardSetup, setupKey, SHEET_FLAGS, FLAG_LABEL, CLASSES, TAG, roomId, isZillow, valueChanges, classify, canPick, miles, autoNote, retag, rowFromListing, addToSet, appendDistance, parseNotes,
+  return { MY_TIERS, myCompRow, setOpexTables, getOpexTables, sizeDefaults, applySize, followsSize, isSizeLine, bedTier, sqftTier, withSizeDefaults, STANDARD_OPEX, STANDARD_CLEANING, withStandardOpex, STANDARD_SETUP, withStandardSetup, setupKey, SHEET_FLAGS, FLAG_LABEL, CLASSES, TAG, roomId, isZillow, valueChanges, classify, canPick, miles, autoNote, retag, rowFromListing, addToSet, appendDistance, parseNotes,
     PROFILE_FLAGS, AMENITY_ORDER, MATCH_ONLY, PROFILE_LABEL, profilePrefill, profileWith, amenityInfo, matchLocation, matchAmenity, flagOf, WATER_LOC };
 });

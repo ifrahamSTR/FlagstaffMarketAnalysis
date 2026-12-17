@@ -9,6 +9,7 @@ the page's Sheet tab shows each tab cell for cell:
   numbered tab "N"      -> underwriting/source_csv/UW'ing - N.csv
   "Template"            -> underwriting/template/UW'ing - template (Google Sheet).csv
   "Main_Sheet"          -> underwriting/main_sheet.csv            (reference only)
+  "OPEX Defaults"       -> underwriting/opex_defaults.csv         (OPEX by bedrooms and sqft: the page uses the same tables)
   tab names and ids     -> underwriting/gsheet_tabs.json           (the page links each card to its tab)
 
 A CSV whose tab is gone from the sheet (and any other template file) is moved to
@@ -89,6 +90,9 @@ def main():
         if name == CFG.get("mainTab", "Main_Sheet"):
             (UWD / "main_sheet.csv").write_bytes(csv_of(gid))
             out.append({"name": name, "gid": gid, "role": "main"})
+        elif name == CFG.get("defaultsTab", "OPEX Defaults"):
+            (UWD / "opex_defaults.csv").write_bytes(csv_of(gid))
+            out.append({"name": name, "gid": gid, "role": "defaults", "file": "opex_defaults.csv"})
         elif name == CFG.get("templateTab", "Template"):
             TPL.mkdir(parents=True, exist_ok=True)
             (TPL / TEMPLATE_FILE).write_bytes(csv_of(gid))
@@ -117,7 +121,7 @@ def main():
                 shutil.move(str(p), str(arch / p.name))
                 moved.append(p.name)
     (UWD / "gsheet_tabs.json").write_text(json.dumps({"spreadsheetId": SID, "synced": today, "tabs": out}, indent=1) + "\n")
-    print(f"{len(wrote)} property tab(s), template and Main_Sheet synced on {today}.")
+    print(f"{len(wrote)} property tab(s), template, OPEX Defaults and Main_Sheet synced on {today}.")
     if skipped:
         print("Not numbered, so not a property tab (left out): " + ", ".join(skipped))
     if moved:

@@ -17,7 +17,10 @@
  *        adds the tab's row to Main_Sheet                         -> {ok, tab, gid}
  *   {action:"update", key, spreadsheetId, tab, cells}             -> {ok, tab, gid}
  * Only the listed input cells are written, and never a cell that holds a formula, so every
- * total and return keeps its own formula. Only the spreadsheets in ALLOWED can be touched.
+ * total and return keeps its own formula; the one exception is a cell sent as [A1, value, true]:
+ * an OPEX line the page has typed over, which on the Template is a formula over the OPEX
+ * Defaults tab (written as a plain value, as typing over it in the sheet would).
+ * Only the spreadsheets in ALLOWED can be touched.
  */
 const ALLOWED = {
   "1EgC4HatlsrFwZVyajNlffuAHny5SOfGczfq1DwVDEfE": "Boise Underwriting Iqbal",
@@ -83,14 +86,14 @@ function cellValue_(v) {
   return /^\s*[=+\-@]|^\s*[\d$(.,%\/\s:-]+$/.test(s) && s.trim() ? "'" + s : s;
 }
 
-// Writes [A1, value] pairs in runs of neighbouring cells per row; a formula cell is skipped.
+// Writes [A1, value] pairs in runs of neighbouring cells per row; a formula cell is skipped unless the pair is [A1, value, true].
 function write_(sh, cells) {
-  const pos = cells.map((c) => { const m = /^([A-Z]+)(\d+)$/.exec(String(c[0])); if (!m) throw new Error("Bad cell " + c[0]); return { r: +m[2], c: col_(m[1]), v: cellValue_(c[1]) }; });
+  const pos = cells.map((c) => { const m = /^([A-Z]+)(\d+)$/.exec(String(c[0])); if (!m) throw new Error("Bad cell " + c[0]); return { r: +m[2], c: col_(m[1]), v: cellValue_(c[1]), force: c[2] === true }; });
   if (!pos.length) return;
   const maxR = Math.max.apply(null, pos.map((p) => p.r)), maxC = Math.max.apply(null, pos.map((p) => p.c));
   const formulas = sh.getRange(1, 1, maxR, maxC).getFormulas();
   const byRow = {};
-  pos.forEach((p) => { if (!formulas[p.r - 1][p.c - 1]) (byRow[p.r] = byRow[p.r] || []).push(p); });
+  pos.forEach((p) => { if (p.force || !formulas[p.r - 1][p.c - 1]) (byRow[p.r] = byRow[p.r] || []).push(p); });
   Object.keys(byRow).forEach((r) => {
     const ps = byRow[r].sort((a, b) => a.c - b.c);
     let run = [ps[0]];

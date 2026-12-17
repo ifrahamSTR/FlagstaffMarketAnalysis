@@ -12,6 +12,12 @@
    "gid": 302038122,
    "role": "template",
    "file": "UW'ing - template (Google Sheet).csv"
+  },
+  {
+   "name": "OPEX Defaults",
+   "gid": 410000001,
+   "role": "defaults",
+   "file": "opex_defaults.csv"
   }
  ]
 }

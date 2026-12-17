@@ -83,12 +83,58 @@ TEMPLATE_DIR = ROOT / "underwriting" / "template"
 STANDARD_SETUP = [{"label": "Furniture / Decor / Essentials", "amount": 50000, "row": 0}, {"label": "Misc", "amount": 25000, "row": 11},
                   {"label": "CoHost Essentials", "amount": 3500, "row": 12}, {"label": "Design/Project Management", "amount": 25000, "row": 13},
                   {"label": "Install/Staging/Warehousing", "amount": 18250, "row": 14}]
-# The OPEX lines every new sheet carries, monthly, at Galveston file 101's amounts rounded ($924 property
-# taxes -> $900) and $0 where 101 left a line blank (as js/underwritten/uw-rules.js STANDARD_OPEX); cleaning is
-# 101's $275 x 6 turns.
+# The OPEX lines every new sheet carries, monthly, at Galveston file 101's amounts rounded and $0 where 101 left a
+# line blank (as js/underwritten/uw-rules.js STANDARD_OPEX); property taxes $400 (the user, 2026-12-17: "300 or 400
+# and not 900"). The size-driven lines are replaced below by the "Not set" rows of the sheet's OPEX Defaults tab.
 STANDARD_OPEX = {"internet": 100, "utilities": 500, "pest control": 50, "pool/hot tub maintenance": 200, "outdoor/landscaping": 100,
-                 "software": 0, "household supplies": 250, "other": 0, "property taxes (monthly)": 900, "insurance hoi": 600,
+                 "software": 0, "household supplies": 250, "other": 0, "property taxes (monthly)": 400, "insurance hoi": 600,
                  "capex reserve": 500, "misc": 0, "hoa fees": 0, "pmi": 0}
+STANDARD_CLEANING = {"cost": 275, "turns": 6}
+
+# OPEX by size, from the Google Sheet's "OPEX Defaults" tab (scripts/sync_gsheet.py -> underwriting/opex_defaults.csv).
+# The Template tab's OPEX lines are formulas over that tab (Bedrooms K12, Sq Ft L12), and the page uses the same
+# tables (uw-rules.js withSizeDefaults / applySize), so a tab and the page's Sheet tab price a size the same way.
+OPEX_BED_COLS = {"cleaning fee": "cleaning", "capex reserve": "capex", "insurance (hoi)": "insurance", "supplies": "supplies",
+                 "software": "software", "turns": "turns", "property taxes (monthly)": "taxes"}
+OPEX_SQFT_COLS = {"internet": "internet", "pest control": "pest", "utilities": "utilities"}
+
+
+def read_opex_defaults(path):
+    import csv as _csv
+    rows = list(_csv.reader(path.open(encoding="utf-8-sig")))
+    out = {"note": (rows[1][0] if len(rows) > 1 else "").strip(), "beds": {}, "bedsNotSet": None, "sqft": [], "sqftNotSet": None}
+    mode, cols = None, []
+    for r in rows:
+        first = norm(r[0] if r else "")
+        if first == "bedrooms":
+            mode, cols = "beds", [OPEX_BED_COLS.get(norm(x)) for x in r]
+            continue
+        if first.startswith("sq ft"):
+            mode, cols = "sqft", [OPEX_SQFT_COLS.get(norm(x)) for x in r]
+            continue
+        if not first or mode is None:
+            continue
+        vals = {k: num(r[j]) for j, k in enumerate(cols) if k and j < len(r)}
+        if mode == "beds":
+            if first == "not set":
+                out["bedsNotSet"] = vals
+            else:
+                out["beds"][str(int(num(r[0])))] = vals
+        else:
+            if first == "not set":
+                out["sqftNotSet"] = vals
+            else:
+                out["sqft"].append(dict(vals, sqft=num(r[0])))
+    need_b, need_s = set(OPEX_BED_COLS.values()), set(OPEX_SQFT_COLS.values())
+    ok = sorted(out["beds"]) == [str(i) for i in range(1, 8)] and all(set(v) == need_b for v in out["beds"].values()) and \
+        out["bedsNotSet"] and set(out["bedsNotSet"]) == need_b and len(out["sqft"]) >= 1 and \
+        all(set(v) - {"sqft"} == need_s for v in out["sqft"]) and out["sqftNotSet"] and set(out["sqftNotSet"]) == need_s
+    if not ok:
+        sys.exit(f"STOP: {path} is not the OPEX Defaults layout (bedrooms 1-7 + Not set; sq ft rows + Not set)")
+    out["sqft"].sort(key=lambda t: t["sqft"])
+    return out
+
+
 MIN_REV = None  # no default revenue floor here: the market median is about $47k and every home should be pickable (set one in the page)
 
 
@@ -256,6 +302,16 @@ def norm(s):
     return re.sub(r"\s+", " ", (s or "").strip()).lower()
 
 
+OPEX_DEFAULTS_CSV = ROOT / "underwriting" / "opex_defaults.csv"
+OPEX_TABLES = read_opex_defaults(OPEX_DEFAULTS_CSV) if OPEX_DEFAULTS_CSV.exists() else None
+if OPEX_TABLES:
+    _b, _s = OPEX_TABLES["bedsNotSet"], OPEX_TABLES["sqftNotSet"]
+    STANDARD_OPEX.update({"internet": _s["internet"], "utilities": _s["utilities"], "pest control": _s["pest"], "software": _b["software"],
+                          "household supplies": _b["supplies"], "property taxes (monthly)": _b["taxes"], "insurance hoi": _b["insurance"],
+                          "capex reserve": _b["capex"]})
+    STANDARD_CLEANING = {"cost": _b["cleaning"], "turns": _b["turns"]}
+
+
 def A1(ri, ci):
     return f"{chr(65 + ci)}{ri + 1}"
 
@@ -358,8 +414,12 @@ def parse_sheet(path):
     cr, cc = find(rows, "Cleaning Cost")
     tnr, tnc = find(rows, "# of Turns")
     cleaningCost, cleaningTurns = money(g(cr + 1, cc)), num(g(tnr + 1, tnc))
+    # Bedrooms / Sq Ft that set the OPEX defaults (K11:L12 on the Google Template), when the sheet has them.
+    has_size = cr >= 2 and norm(g(cr - 2, cc)) == "bedrooms" and norm(g(cr - 2, cc + 1)) == "sq ft"
+    opexBeds, opexSqft = (num(g(cr - 1, cc)), num(g(cr - 1, cc + 1))) if has_size else (None, None)
     lay["opex"] = {"col": chr(65 + oc), "amountCol": chr(66 + oc), "first": orr + 2, "last": otr, "total": A1(otr, oc + 1),
-                   "cleaningCost": A1(cr + 1, cc), "cleaningTurns": A1(tnr + 1, tnc)}
+                   "cleaningCost": A1(cr + 1, cc), "cleaningTurns": A1(tnr + 1, tnc),
+                   "opexBeds": A1(cr - 1, cc) if has_size else None, "opexSqft": A1(cr - 1, cc + 1) if has_size else None}
 
     # Returns block: the row whose three cells read Low / Mid / High.
     lr = lc = None
@@ -469,7 +529,7 @@ def parse_sheet(path):
     inputs = {"price": price, "dpPct": dpPct, "rate": rate, "closingPct": closingPct, "mortgageYears": mortgageYears, "amortYears": a_years,
               "setup": [{"label": s["label"], "amount": s["amount"]} for s in setup],
               "opex": [{k: o[k] for k in ("label", "amount", "note", "cleaning") if k in o} for o in opex],
-              "cleaningCost": cleaningCost, "cleaningTurns": cleaningTurns,
+              "cleaningCost": cleaningCost, "cleaningTurns": cleaningTurns, "opexBeds": opexBeds, "opexSqft": opexSqft,
               "revenue": {c: cases[c].get("revenue") for c in ("low", "mid", "high")},
               "opexRangePct": rpar.get("opex"), "pmPct": rpar.get("pm"), "apprPct": rpar.get("appr"),
               "landPct": T["landPct"], "slaPct": 0.35, "bonusPct": T["bonusPct"], "taxRate": T["taxRate"]}
@@ -960,7 +1020,7 @@ for tp in sorted(TEMPLATE_DIR.glob("*.csv")):
     ti = t["inputs"]
     neutral = dict(ti, price=None, setup=[dict(x) for x in STANDARD_SETUP], revenue={"low": None, "mid": None, "high": None}, cleaningCost=None, cleaningTurns=None,
                    opex=[dict(o, amount=None if o.get("cleaning") else STANDARD_OPEX.get(o["label"].strip().lower()), std=1) for o in ti["opex"]])
-    neutral.update(cleaningCost=275, cleaningTurns=6)
+    neutral.update(cleaningCost=STANDARD_CLEANING["cost"], cleaningTurns=STANDARD_CLEANING["turns"], opexBeds=None, opexSqft=None)
     templates.append({"file": tp.name, "path": "underwriting/template/" + tp.name, "label": "template", "street": "Blank sheet",
                       "kept": {k: ti[k] for k in ("dpPct", "rate", "closingPct", "mortgageYears", "amortYears", "opexRangePct", "pmPct", "apprPct",
                                                    "landPct", "slaPct", "bonusPct", "taxRate")},
@@ -1076,6 +1136,7 @@ if GS_CFG:
 
 dump(DATA / "underwritten.json", {
     "gsheet": gsheet,
+    "opexTables": OPEX_TABLES,
     "generatedFrom": {"csvFolder": "underwriting/source_csv", "files": [p.name for p in files], "workbook": mc.XLSX.name, "snapshot": mc.SNAPSHOT,
                       "local": LOCAL_P.name if LOCAL_P.exists() else None},
     "compHeader": DEFAULT_HEADER, "sheetFlags": DEFAULT_FLAGS, "flagColumns": FLAG_COL, "templateFile": TEMPLATE_FILE, "templates": templates,

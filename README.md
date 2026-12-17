@@ -44,40 +44,46 @@ In a target's Sheet tab, the comp table (Listing URL, Revenue Potential, Bedroom
 - **Values:** money and numbers as Sheets shows them ($61,000, 61000); occupancy as 41.5% or 41.5 (a percent) or 0.415 (a fraction); amenities 1 / 0 (also yes, x, true). A cell that isn't a number keeps its old value.
 - A row with a Listing URL is a comp; clearing the URL takes the comp out (Undo in the toast). The stored comps stay in revenue order and on-screen rows don't jump; they re-sort the next time the sheet is opened. Download UW CSV carries everything.
 
-## OPEX defaults by size (new listings)
+## OPEX defaults by size (Google Sheet tab "OPEX Defaults")
 
-A new listing from the blank sheet gets these on top of the standard OPEX lines (`OPEX_BY_BEDROOMS`, `OPEX_BY_SQFT` in `js/underwritten/uw-rules.js`). They were supplied under the "Blue Ridge, GA" name and set here for Flagstaff. Bedrooms use the projected count if given, else the listed one (studio = 1, 8+ = 7); sqft picks the smallest row that covers the home (1,800 sqft uses the 2,000 row; above 4,500 uses the 4,500 row). With no bedrooms or sqft entered, those lines stay at the generic defaults. Everything stays editable on the Sheet tab; editing a saved listing's bedrooms later does not re-price it.
+Flagstaff uses the **Asheville, NC** tables (supplied 2026-12-17), with property taxes at $300 a month up to 3 bedrooms and $400 from 4 (no longer $900). They live in the Google Sheet's **OPEX Defaults** tab, which is the single source: `scripts/sync_gsheet.py` downloads it to `underwriting/opex_defaults.csv`, the build puts it in `data/underwritten.json` (`opexTables`) and the page loads it (`UWRules.setOpexTables`). Change a number in that tab and sync, and the sheet and the page change together.
 
-| Bedrooms | Cleaning | CapEx | Insurance | Supplies | Software | Turns |
-|---|---|---|---|---|---|---|
-| 1 | $125 | $300 | $200 | $125 | $0 | 8.5 |
-| 2 | $150 | $325 | $200 | $125 | $0 | 8 |
-| 3 | $175 | $350 | $250 | $175 | $0 | 7 |
-| 4 | $225 | $400 | $300 | $205 | $0 | 6.25 |
-| 5 | $275 | $500 | $350 | $250 | $0 | 5.5 |
-| 6 | $350 | $600 | $400 | $300 | $0 | 5 |
-| 7 | $400 | $700 | $450 | $330 | $0 | 5 |
+- **In the Google Sheet.** The Template has **Bedrooms** and **Sq Ft** inputs at K12:L12 (above Cleaning Cost / # of Turns). Its Internet, Utilities, Pest Control, Software, Household Supplies, Property Taxes, Insurance HOI and CapEx Reserve lines and the cleaning cost and turns are formulas over the OPEX Defaults tab, so every tab made from the Template re-prices when you change its bedrooms or sq ft. Typing a number over one of those lines sets it by hand.
+- **On the page.** A new listing from the blank sheet takes its bedrooms (projected if given, else as listed) and sqft from the add dialog, and its Sheet tab shows them as the same Bedrooms / Sq Ft inputs. Changing them there (or in Edit listing details) moves every size-driven line that still holds its default; a line you typed over keeps its amount, as in the sheet. Create / Update tab sends a typed-over line as a value over the tab's formula and leaves the others to the formulas.
+- Bedrooms 1–7 (a studio counts as 1, 8+ as 7). Sq Ft uses the smallest row that covers the home (1,800 sq ft uses the 2,000 row; above 4,500 uses the 4,500 row). A blank Bedrooms or Sq Ft uses the **Not set** row.
 
-| Sqft | Internet | Pest control | Utilities |
+| Bedrooms | Cleaning Fee | CapEx Reserve | Insurance (HOI) | Supplies | Software | Turns | Property Taxes (Monthly) |
+|---|---|---|---|---|---|---|---|
+| 1 | $125 | $300 | $200 | $125 | $0 | 8.5 | $300 |
+| 2 | $150 | $325 | $200 | $125 | $0 | 8 | $300 |
+| 3 | $175 | $350 | $250 | $175 | $0 | 7 | $300 |
+| 4 | $225 | $400 | $300 | $205 | $0 | 6.5 | $400 |
+| 5 | $285 | $500 | $350 | $250 | $0 | 5.75 | $400 |
+| 6 | $325 | $600 | $425 | $300 | $0 | 5 | $400 |
+| 7 | $400 | $700 | $500 | $330 | $0 | 5 | $400 |
+| Not set | $275 | $500 | $600 | $250 | $0 | 6 | $400 |
+
+| Sq Ft (up to) | Internet | Pest Control | Utilities |
 |---|---|---|---|
-| 1,000 | $100 | $60 | $325 |
+| 1,000 | $100 | $60 | $350 |
 | 1,500 | $100 | $60 | $425 |
-| 2,000 | $100 | $60 | $525 |
-| 2,750 | $100 | $75 | $625 |
+| 2,000 | $100 | $60 | $500 |
+| 2,750 | $100 | $75 | $600 |
 | 3,500 | $125 | $75 | $700 |
-| 4,500 | $150 | $75 | $825 |
+| 4,500 | $150 | $75 | $800 |
+| Not set | $100 | $50 | $500 |
 
 ## Google Sheet: the underwriting workbook behind this page
 
 The underwriting sheets live in **[Flagstaff Underwriting Iqbal](https://docs.google.com/spreadsheets/d/16gnKqzsVvPEi9aPtOAEBW9acj8RH3OJ4TREBQU7t_qw/edit)**. It has the same layout as the Livingston/Bozeman workbook: `Main_Sheet` (one row per property, read from its tab by formulas), a `Template` tab, and one numbered tab per property (101, 102, …). It is shared as anyone-with-the-link can view. The page and the sheet stay in step both ways:
 
 - **Sheet → page.** `/Users/ifraham/Work/STRWork/str/bin/python scripts/sync_gsheet.py` reads the tab list, downloads every tab as CSV (`Main_Sheet` → `underwriting/main_sheet.csv`, `Template` → `underwriting/template/UW'ing - template (Google Sheet).csv`, tab `N` → `underwriting/source_csv/UW'ing - N.csv`, `N (2)` or `Copy of N` → a second version of N), records each tab's gid in `underwriting/gsheet_tabs.json`, moves files that no longer have a tab to `underwriting/archive/<date>/`, and runs the build. Each underwritten target's Sheet tab is then that Google tab, cell for cell, and its card links straight to it. `--no-build` only downloads; `--offline` is passed on to the build. Settings are in `underwriting/gsheet.json`.
-- **Page → sheet.** The Google Sheet bar under the hero links the workbook and its Template tab. A new listing's card has **Create tab in Google Sheet**: it copies `Template`, writes this listing's input cells (notes, Zillow link, price, down payment, rate, closing, setup list, OPEX, cleaning cost and turns, revenue cases, the 15 comp rows; the 280 cells the page's Sheet tab edits) and adds the tab's row to `Main_Sheet`. Formula cells are never written, so the tab does its own totals and returns. A card with a tab gets **Open tab N in Google Sheets** and, once edited here, **Update tab N from this page**. Run the sync afterwards to make a new tab an underwritten target here.
+- **Page → sheet.** The Google Sheet bar under the hero links the workbook and its Template tab. A new listing's card has **Create tab in Google Sheet**: it copies `Template`, writes this listing's input cells (notes, Zillow link, price, down payment, rate, closing, setup list, OPEX, cleaning cost and turns, revenue cases, the 15 comp rows; Bedrooms and Sq Ft; the 282 cells the page's Sheet tab edits) and adds the tab's row to `Main_Sheet`. Formula cells are never written, so the tab does its own totals and returns. A card with a tab gets **Open tab N in Google Sheets** and, once edited here, **Update tab N from this page**. Run the sync afterwards to make a new tab an underwritten target here.
 - **The bridge (set up once).** A static page can't write to Google by itself, so creating and updating tabs goes through `underwriting/apps_script/Code.gs`, an Apps Script web app that runs as you. One deployment serves Boise, Teton Valley and Flagstaff; the steps are at the top of the file. Paste its `/exec` URL and the `UW_KEY` passphrase into **Connect this page to the sheet**. Both stay in that browser only.
 - Checked on 2026-12-17 in the Boise workbook (its `Template` tab is identical to this one's): a tab made from `Template` with the page's cells for a test listing gave the page's own numbers (cash needed, OPEX, NOI, debt service, cash on cash, total return with tax, 5-year block). The one gap is principal paydown, $3,921 in the sheet against $3,919.82 on the page.
 
 ## Pipeline
 
-1. `python scripts/build_underwritten.py` (the `str` venv; add `--offline` to skip geocoding) writes `data/*.json`, `tests/fixtures/place_check.json` and `reports/comp_audit.csv`, then runs `node tests/test_underwritten.mjs` (44 checks: browser vs Python location rules on 1,225 grid points and all 856 listings, copy rows, matching).
+1. `python scripts/build_underwritten.py` (the `str` venv; add `--offline` to skip geocoding) writes `data/*.json`, `tests/fixtures/place_check.json` and `reports/comp_audit.csv`, then runs `node tests/test_underwritten.mjs` (46 checks: browser vs Python location rules on 1,225 grid points and all 856 listings, copy rows, matching).
 2. Browser test: `NODE_PATH=<playwright-core node_modules> node tests/test_underwritten_browser.mjs` (comp picker: chips, click and box select, tray and list copies, reload; then add a listing, match, copy, download, phone width).
 3. Underwriting sheets come from the Google Sheet (see above): `python scripts/sync_gsheet.py` pulls every tab and rebuilds. Hand-dropped "UW'ing - NN.csv" exports in `underwriting/source_csv/` still work, but the next sync moves any file that has no tab in the sheet to `underwriting/archive/<date>/`.

@@ -128,6 +128,7 @@
     }
     put(L.cleaningCost, { sh: "cleanCost", f: "acct" });
     put(L.cleaningTurns, { sh: "cleanTurns", f: "num" });
+    if (L.opexBeds) { put(L.opexBeds, { sh: "opexBeds", f: "num" }); put(L.opexSqft, { sh: "opexSqft", f: "num" }); }
     ["low", "mid", "high"].forEach((c, j) => put(L.revenue[j], { sh: "rev", k: c, f: "acct" }));
     put(L.notes, { sh: "notes", f: "notes" });
     // The comp table: every cell of every filled row. A row is tied to its comp by its URL (the table's
@@ -140,7 +141,8 @@
   }
   const COMP_LABEL = ["Listing URL", "Revenue Potential", "Bedrooms", "Sleeps", "ADR", "Occupancy", "Amenity 1 or 0", "Amenity 1 or 0", "Amenity 1 or 0", "Amenity 1 or 0", "Amenity 1 or 0", "Amenity 1 or 0", "Amenity 1 or 0", "Amenity 1 or 0", "Notes"];
   const LABEL = { price: "Purchase price", dpPct: "Down payment %", rate: "Interest rate", closingPct: "Closing costs %", setupLabel: "Setup item", setupAmt: "Setup item cost",
-    opex: "Monthly OPEX", cleanCost: "Cleaning cost", cleanTurns: "Number of turns", rev: "Forecasted revenue", notes: "Analyst notes" };
+    opex: "Monthly OPEX", cleanCost: "Cleaning cost", cleanTurns: "Number of turns",
+    opexBeds: "Bedrooms (sets the OPEX defaults)", opexSqft: "Sq Ft (sets the OPEX defaults)", rev: "Forecasted revenue", notes: "Analyst notes" };
   function inputCell(d, text, i, j, spanAttr) {
     const attrs = ' data-sh="' + d.sh + '"' + (d.r != null ? ' data-r="' + d.r + '"' : "") + (d.k != null ? ' data-k="' + d.k + '"' : "") + (d.d != null ? ' data-dec="' + d.d + '"' : "") +
       ' aria-label="' + E(LABEL[d.sh] + (d.k != null && d.sh === "rev" ? " (" + d.k + ")" : "") + ", cell " + ref(i, j)) + '" spellcheck="false"';
@@ -269,6 +271,15 @@
       td.className = ("sh-calc " + s.cls).trim();
       td.innerHTML = s.html;
     });
+    // Input cells another input moves (Bedrooms / Sq Ft re-price the OPEX lines); never the one being typed in.
+    host.querySelectorAll('input[data-sh="opex"], input[data-sh="cleanCost"], input[data-sh="cleanTurns"], input[data-sh="opexBeds"], input[data-sh="opexSqft"]').forEach((t) => {
+      if (t === document.activeElement) return;
+      const s = shown(t.dataset, v, st);
+      if (s == null || t.value === s) return;
+      t.value = s;
+      const td = t.closest("td");
+      if (td && td.querySelector(".sh-acct")) td.classList.toggle("is-empty", !s.trim());
+    });
     const note = card.querySelector(".sh-legend__edited");
     if (note) note.hidden = !edited;
   };
@@ -304,6 +315,8 @@
       case "opex": return acctNum(I.opex[+ds.k].amount);
       case "cleanCost": return acctNum(I.cleaningCost);
       case "cleanTurns": return I.cleaningTurns == null ? "" : String(Math.round(I.cleaningTurns * 100) / 100);
+      case "opexBeds": return I.opexBeds == null ? "" : String(Math.round(I.opexBeds * 100) / 100);
+      case "opexSqft": return I.opexSqft == null ? "" : Number(I.opexSqft).toLocaleString("en-US", { maximumFractionDigits: 2 });
       case "setupAmt": { const it = setupAt(I, +ds.r, st); return it ? acctNum(it.amount) : null; }
       case "setupLabel": { const it = setupAt(I, +ds.r, st); return it ? n(it.label) : null; }
     }
@@ -319,6 +332,8 @@
       case "opex": return n(I.opex[+ds.k].amount);
       case "cleanCost": return n(I.cleaningCost);
       case "cleanTurns": return n(I.cleaningTurns);
+      case "opexBeds": return n(I.opexBeds);
+      case "opexSqft": return n(I.opexSqft);
       case "setupAmt": { const it = setupAt(I, +ds.r, st); return it ? n(it.amount) : null; }
     }
     return null;
@@ -351,6 +366,8 @@
       case "opex": inputs.opex[+t.dataset.k].amount = n; break;
       case "cleanCost": inputs.cleaningCost = n; break;
       case "cleanTurns": inputs.cleaningTurns = n; break;
+      // Bedrooms / Sq Ft: the OPEX lines still at their size default follow, as the sheet's formulas do.
+      case "opexBeds": case "opexSqft": Object.assign(inputs, UWRules.applySize(inputs, sh === "opexBeds" ? { beds: n } : { sqft: n })); break;
       case "setupLabel": case "setupAmt": {
         inputs.setup = inputs.setup || [];
         pinRows(inputs.setup, st);

@@ -117,6 +117,10 @@
     const tn = must(find(rows, "# of Turns"), "# of Turns");
     L.cleaningCost = [cc[0] + 1, cc[1]];
     L.cleaningTurns = [tn[0] + 1, tn[1]];
+    // Bedrooms / Sq Ft that set the OPEX defaults: on the Google Template (2026-12-17) the pair sits two rows above
+    // Cleaning Cost / # of Turns (K11:L12). Older sheets don't have it.
+    const sz = cc[0] >= 2 ? rows[cc[0] - 2] || [] : [];
+    if (norm(sz[cc[1]]) === "bedrooms" && norm(sz[cc[1] + 1]) === "sq ft") { L.opexBeds = [cc[0] - 1, cc[1]]; L.opexSqft = [cc[0] - 1, cc[1] + 1]; }
     for (let i = 0; i < rows.length && !L.revenue; i++) {
       for (let j = 0; j + 2 < rows[i].length; j++) {
         if (norm(rows[i][j]) === "low" && norm(rows[i][j + 1]) === "mid" && norm(rows[i][j + 2]) === "high") {
@@ -170,6 +174,7 @@
   // Rows that hold input cells; every other row is copied from the source text.
   function inputRows(L) {
     const s = new Set([L.notes[0], L.url[0], L.price[0], L.dpPct[0], L.rate[0], L.closingPct[0], L.cleaningCost[0], L.cleaningTurns[0], L.revenue[0][0]]);
+    if (L.opexBeds) s.add(L.opexBeds[0]);
     for (let i = L.setup.first; i <= L.setup.last; i++) s.add(i);
     for (let i = L.opex.first; i <= L.opex.last; i++) s.add(i);
     for (let i = L.comps.first; i <= L.comps.last; i++) s.add(i);
@@ -223,6 +228,10 @@
       // Left out of the model = keep the source's cell; null = cleared (the blank template's inputs).
       if (model.cleaningCost !== undefined) set(L.cleaningCost, model.cleaningCost == null ? "" : acct(model.cleaningCost));
       if (model.cleaningTurns !== undefined) set(L.cleaningTurns, model.cleaningTurns == null ? "" : plainNum(model.cleaningTurns));
+    }
+    if (L.opexBeds) {
+      if (model.opexBeds !== undefined) set(L.opexBeds, model.opexBeds == null ? "" : plainNum(model.opexBeds));
+      if (model.opexSqft !== undefined) set(L.opexSqft, model.opexSqft == null ? "" : Number(model.opexSqft).toLocaleString("en-US", { maximumFractionDigits: 2 }));
     }
     if (model.revenue) ["low", "mid", "high"].forEach((c, k) => set(L.revenue[k], model.revenue[c] == null ? "" : acct(model.revenue[c])));
     if (model.comps) {
@@ -299,9 +308,12 @@
   /**
    * The input cells of a sheet as [A1, value] pairs, to write into a Google Sheet tab made from the
    * Template: exactly the cells exportSheet() fills (notes, property URL, price, down payment %, rate,
-   * closing %, the setup list, the OPEX amounts except Cleaning (a formula), cleaning cost and turns,
-   * Low/Mid/High revenue, the 15 comp rows), with the values the page shows. Formula cells are never
-   * listed, so the tab's own formulas recalculate from these inputs.
+   * closing %, the setup list, Bedrooms and Sq Ft for the OPEX defaults, the OPEX amounts except
+   * Cleaning (a formula), cleaning cost and turns, Low/Mid/High revenue, the 15 comp rows), with the
+   * values the page shows. The OPEX amounts and the cleaning cost and turns carry a third element, the
+   * line they are ("Internet", "cleaningCost", "cleaningTurns"): on the Template the size-driven ones are
+   * formulas over the OPEX Defaults tab, and the page decides which to send as typed-over values
+   * (uw-gsheet.js). Every other formula cell is never listed, so the tab recalculates from these inputs.
    */
   function sheetCells(sourceText, model) {
     const rows = parse(exportSheet(sourceText, model)).rows;
@@ -312,12 +324,13 @@
     keep(L.url[0], L.url[1], (rows[L.url[0]] || [])[L.url[1]]);
     [L.price, L.dpPct, L.rate, L.closingPct].forEach((rc) => put(rc[0], rc[1]));
     for (let i = L.setup.first; i <= L.setup.last; i++) { keep(i, L.setup.col, (rows[i] || [])[L.setup.col]); put(i, L.setup.col + 1); }
+    if (L.opexBeds) { put(L.opexBeds[0], L.opexBeds[1]); put(L.opexSqft[0], L.opexSqft[1]); }
     for (let i = L.opex.first; i <= L.opex.last; i++) {
       const lab = norm((rows[i] || [])[L.opex.col]);
-      if (lab && lab !== "cleaning") put(i, L.opex.col + 1);
+      if (lab && lab !== "cleaning") { put(i, L.opex.col + 1); out[out.length - 1].push(String(rows[i][L.opex.col]).trim()); }
     }
-    put(L.cleaningCost[0], L.cleaningCost[1]);
-    put(L.cleaningTurns[0], L.cleaningTurns[1]);
+    put(L.cleaningCost[0], L.cleaningCost[1]); out[out.length - 1].push("cleaningCost");
+    put(L.cleaningTurns[0], L.cleaningTurns[1]); out[out.length - 1].push("cleaningTurns");
     L.revenue.forEach((rc) => put(rc[0], rc[1]));
     for (let i = L.comps.first; i <= L.comps.last; i++) {
       for (let k = 0; k < 15; k++) {

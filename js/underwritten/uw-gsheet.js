@@ -66,7 +66,14 @@
     const isUW = p.kind === "underwritten";
     const text = await UW.sourceCsv(isUW ? v.file : UW.data.uw.templateFile);
     const model = Object.assign({}, UW.clone(v.inputs), { notes: v.notes, url: isUW ? v.url : p.url, comps: v.comps });
-    return UWCsv.sheetCells(text, model);
+    // The size-driven OPEX lines and the cleaning cost and turns are formulas on the Template (over its OPEX
+    // Defaults tab, from Bedrooms / Sq Ft). One that still holds the default for this size is left to its formula;
+    // one typed over here is sent with `true`, which lets the bridge write it over the formula, as typing would.
+    return UWCsv.sheetCells(text, model).map(([a, val, key]) => {
+      if (key == null) return [a, val];
+      const sized = key === "cleaningCost" || key === "cleaningTurns" || UWRules.isSizeLine(key);
+      return sized && !UWRules.followsSize(v.inputs, key, val) ? [a, val, true] : [a, val];
+    });
   };
   async function send(req, busy) {
     if (!connected() && !(await G.connect())) return null;

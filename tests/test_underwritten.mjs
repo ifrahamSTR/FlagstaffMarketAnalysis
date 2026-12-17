@@ -25,6 +25,7 @@ const G = require(join(ROOT, "js/underwritten/uw-geo.js"));
 const R = require(join(ROOT, "js/underwritten/uw-rules.js"));
 const Z = require(join(ROOT, "js/underwritten/uw-zillow.js"));
 const UW = JSON.parse(readFileSync(join(ROOT, "data/underwritten.json"), "utf8"));
+R.setOpexTables(UW.opexTables);  // as the page does on load (the Google Sheet's OPEX Defaults tab)
 const COMPS = JSON.parse(readFileSync(join(ROOT, "data/comps.json"), "utf8"));
 const GEO = JSON.parse(readFileSync(join(ROOT, "data/geo.json"), "utf8"));
 const FIX = JSON.parse(readFileSync(join(ROOT, "tests/fixtures/place_check.json"), "utf8"));
@@ -269,31 +270,52 @@ console.log("\nMY COMPS: a comp's sheet row with the user's edits on top; the Lo
 }
 
 // ---------------------------------------------------------------------------
-console.log("\nSTANDARD OPEX LINES: every new sheet carries all fifteen, priced (Galveston file 101, rounded)\n");
+console.log("\nSTANDARD OPEX LINES: every new sheet carries all fifteen, priced; size-driven lines from the sheet's OPEX Defaults tab\n");
 {
   const bad = (m) => fail("standard OPEX: " + m);
+  const T = UW.opexTables;
+  if (!(T && T.beds && Object.keys(T.beds).length === 7 && T.bedsNotSet && T.sqft && T.sqft.length && T.sqftNotSet)) bad("data/underwritten.json has no opexTables (run scripts/sync_gsheet.py)");
+  const nb = T.bedsNotSet, ns = T.sqftNotSet;
   const fresh = R.withStandardOpex({ opex: [], cleaningCost: null, cleaningTurns: null });
-  if (!(fresh.opex.length === 15 && fresh.opex.every((o) => o.cleaning || typeof o.amount === "number") && fresh.cleaningCost === 275 && fresh.cleaningTurns === 6)) bad("an empty OPEX list isn't filled");
-  if (M.opexMonthly(fresh) !== 4850) bad("the defaults total $" + M.opexMonthly(fresh) + " a month, not $4,850");
+  if (!(fresh.opex.length === 15 && fresh.opex.every((o) => o.cleaning || typeof o.amount === "number") && fresh.cleaningCost === nb.cleaning && fresh.cleaningTurns === nb.turns)) bad("an empty OPEX list isn't filled");
+  const wantTotal = 200 + 100 + ns.internet + ns.utilities + ns.pest + nb.software + nb.supplies + nb.taxes + nb.insurance + nb.capex + nb.cleaning * nb.turns;
+  if (M.opexMonthly(fresh) !== wantTotal) bad("the defaults total $" + M.opexMonthly(fresh) + " a month, not $" + wantTotal);
+  // Property taxes: $300 or $400 a month, never the old $900 (the user, 2026-12-17).
+  const taxes = Object.values(T.beds).map((r) => r.taxes).concat([nb.taxes, fresh.opex.find((o) => o.label === "Property Taxes (Monthly)").amount]);
+  if (!taxes.every((t) => t === 300 || t === 400)) bad("property taxes not $300 / $400: " + taxes.join(", "));
   const kept = R.withStandardOpex({ opex: [{ label: "Property Taxes (Monthly)", amount: 385 }, { label: "PMI", amount: null }], cleaningCost: 150, cleaningTurns: 8 });
   if (!(kept.opex.find((o) => o.label === "Property Taxes (Monthly)").amount === 385 && kept.opex.find((o) => o.label === "PMI").amount === 0 && kept.cleaningCost === 150 && kept.cleaningTurns === 8))
     bad("a priced line or the cleaning cost changed, or a blank line wasn't filled");
-  // Size defaults (the Flagstaff tables): bedrooms -> cleaning x turns, CapEx, insurance, supplies, software; sqft -> internet, pest control, utilities.
+  // Size defaults, as the Template's formulas: bedrooms -> cleaning x turns, CapEx, insurance, supplies, software, taxes; sqft -> internet, pest control, utilities.
   {
     const line = (o, l) => o.opex.find((x) => R.setupKey(x.label) === R.setupKey(l)).amount;
     const blank = { opex: [], cleaningCost: null, cleaningTurns: null };
+    const tier = (sq) => T.sqft.find((t) => sq <= t.sqft) || T.sqft[T.sqft.length - 1];
+    const bedsLike = (o, r) => o.cleaningCost === r.cleaning && o.cleaningTurns === r.turns && line(o, "CapEx Reserve") === r.capex && line(o, "Insurance HOI") === r.insurance &&
+      line(o, "Household Supplies") === r.supplies && line(o, "Software") === r.software && line(o, "Property Taxes (Monthly)") === r.taxes;
+    const sqftLike = (o, r) => line(o, "Internet") === r.internet && line(o, "Pest Control") === r.pest && line(o, "Utilities") === r.utilities;
     const a = R.withSizeDefaults(blank, { beds: 4, sqft: 2400 }), o = a.inputs;
-    if (!(o.cleaningCost === 225 && o.cleaningTurns === 6.25 && line(o, "CapEx Reserve") === 400 && line(o, "Insurance HOI") === 300 && line(o, "Household Supplies") === 205 && line(o, "Software") === 0)) bad("4 BR defaults are not the 4 BR row");
-    if (!(line(o, "Internet") === 100 && line(o, "Pest Control") === 75 && line(o, "Utilities") === 625 && a.used.sqft === 2750 && a.used.beds === 4)) bad("2,400 sqft is not the 2,750 row");
-    const rows = [[1000, 325, 60], [1001, 425, 60], [1500, 425, 60], [2000, 525, 60], [2750, 625, 75], [3500, 700, 75], [4500, 825, 75], [9000, 825, 75], [400, 325, 60]];
-    rows.forEach(([s, u, p]) => { const x = R.withSizeDefaults(blank, { beds: 3, sqft: s }).inputs; if (line(x, "Utilities") !== u || line(x, "Pest Control") !== p) bad(s + " sqft gives utilities " + line(x, "Utilities") + ", pest " + line(x, "Pest Control")); });
-    const turns = [[0, 1, 8.5], [1, 1, 8.5], [2, 2, 8], [3, 3, 7], [5, 5, 5.5], [6, 6, 5], [7, 7, 5], [9, 7, 5]];
-    turns.forEach(([b, used, t]) => { const x = R.withSizeDefaults(blank, { beds: b, sqft: 1000 }); if (x.used.beds !== used || x.inputs.cleaningTurns !== t) bad(b + " BR gives the " + x.used.beds + " BR row, turns " + x.inputs.cleaningTurns); });
+    if (!bedsLike(o, T.beds["4"])) bad("4 BR defaults are not the 4 BR row");
+    if (!(sqftLike(o, tier(2400)) && a.used.sqft === tier(2400).sqft && a.used.beds === 4 && o.opexBeds === 4 && o.opexSqft === 2400)) bad("2,400 sqft is not the " + tier(2400).sqft + " row, or the size isn't kept");
+    const first = T.sqft[0], last = T.sqft[T.sqft.length - 1];
+    const sq = T.sqft.flatMap((t, i) => [[t.sqft, t], [t.sqft + 1, T.sqft[i + 1] || last]]).concat([[9000, last], [400, first]]);
+    sq.forEach(([n, r]) => { const x = R.withSizeDefaults(blank, { beds: 3, sqft: n }).inputs; if (!sqftLike(x, r)) bad(n + " sqft gives utilities " + line(x, "Utilities") + ", pest " + line(x, "Pest Control")); });
+    [[0, 1], [1, 1], [2, 2], [3, 3], [5, 5], [6, 6], [7, 7], [9, 7]].forEach(([b, used]) => { const x = R.withSizeDefaults(blank, { beds: b, sqft: 1000 }); if (x.used.beds !== used || !bedsLike(x.inputs, T.beds[String(used)])) bad(b + " BR gives the " + x.used.beds + " BR row"); });
     const none = R.withSizeDefaults(blank, {});
-    if (!(none.inputs.cleaningCost === 275 && none.inputs.cleaningTurns === 6 && line(none.inputs, "Utilities") === 500 && none.used.beds === null && none.used.sqft === null)) bad("no size should leave the generic defaults");
+    if (!(bedsLike(none.inputs, nb) && sqftLike(none.inputs, ns) && none.used.beds === null && none.used.sqft === null && none.inputs.opexBeds === null)) bad("no size should give the Not set rows");
     const half = R.withSizeDefaults(blank, { beds: 2 });
-    if (!(half.inputs.cleaningCost === 150 && line(half.inputs, "Utilities") === 500)) bad("bedrooms only: sqft lines should stay generic");
-    console.log("  ok   size defaults: 4 BR / 2,400 sqft -> cleaning $225 x 6.25, CapEx $400, insurance $300, supplies $205; internet $100, pest $75, utilities $625 (2,750 row); sqft and bedroom edges; no size = generic");
+    if (!(bedsLike(half.inputs, T.beds["2"]) && sqftLike(half.inputs, ns))) bad("bedrooms only: sqft lines should be the Not set row");
+    // A new size moves the lines still at their default; a line typed over stays (as on the sheet).
+    const typed = JSON.parse(JSON.stringify(o));
+    typed.opex.find((x) => x.label === "Utilities").amount = 999;
+    const moved = R.applySize(typed, { beds: 2, sqft: 1200 });
+    if (!(line(moved, "Utilities") === 999 && line(moved, "Internet") === tier(1200).internet && line(moved, "Pest Control") === tier(1200).pest && line(moved, "Insurance HOI") === T.beds["2"].insurance &&
+      moved.cleaningCost === T.beds["2"].cleaning && moved.cleaningTurns === T.beds["2"].turns && moved.opexBeds === 2 && moved.opexSqft === 1200)) bad("applySize: defaults didn't follow the size, or a typed-over line moved");
+    const onlyBeds = R.applySize(o, { beds: 6 });
+    if (!(onlyBeds.opexSqft === 2400 && sqftLike(onlyBeds, tier(2400)) && bedsLike(onlyBeds, T.beds["6"]))) bad("applySize with bedrooms only changed the sqft lines");
+    if (!(R.followsSize(o, "Utilities", tier(2400).utilities) && !R.followsSize(typed, "Utilities", 999) && R.followsSize(o, "cleaningTurns", T.beds["4"].turns))) bad("followsSize is wrong");
+    console.log("  ok   size defaults from the OPEX Defaults tab: 4 BR / 2,400 sqft -> the 4 BR row (cleaning $" + T.beds["4"].cleaning + " x " + T.beds["4"].turns + ", taxes $" + T.beds["4"].taxes +
+      ") and the " + tier(2400).sqft + " sqft row (utilities $" + tier(2400).utilities + "); sqft and bedroom edges; no size = Not set rows; taxes $300 / $400; a new size moves only lines still at their default");
   }
   // Exported from this site's new-listing template (blank lines and all), every OPEX row has a value; zeros show as "$ -".
 
@@ -319,7 +341,8 @@ console.log("\nGOOGLE SHEET: the cells the page writes into a tab made from the 
   const GS = UW.gsheet;
   ok(GS && GS.id && GS.url && GS.templateGid != null && UW.templateFile === "UW'ing - template (Google Sheet).csv", "the page's template is not the Google Sheet's Template tab");
   const TT = tpl(UW.templateFile), T0 = UW.templates.find((t) => t.file === UW.templateFile);
-  const inputs = R.withStandardOpex(Object.assign(JSON.parse(JSON.stringify(T0.inputs)), { setup: R.withStandardSetup(T0.inputs.setup) }));
+  const inputs = R.withSizeDefaults(Object.assign(JSON.parse(JSON.stringify(T0.inputs)), { setup: R.withStandardSetup(T0.inputs.setup) }), { beds: 4, sqft: 2400 }).inputs;
+  const B4 = UW.opexTables.beds["4"];
   const comps = [{ url: "https://www.airbnb.com/rooms/1", revenue: 81594, bedrooms: 3, sleeps: 8, adr: 403.77, occupancy: 0.7151, flags: { hot_tub: 1, fire_pit: 1 }, notes: "[Location match] 0.6 mi from 1 Test Rd" },
     { url: "https://www.airbnb.com/rooms/2", revenue: 102564, bedrooms: 4, sleeps: 10, adr: 512.5, occupancy: 0.55, flags: {}, notes: "" }];
   const model = Object.assign(inputs, { notes: "Property Details:\n-- Bed / Bath (projected): 4 / 3", url: "https://www.zillow.com/homedetails/1-Test-Rd/1_zpid/", price: 450000,
@@ -329,11 +352,19 @@ console.log("\nGOOGLE SHEET: the cells the page writes into a tab made from the 
   const hitF = cells.filter(([a]) => FORMULAS.has(a) || +a.slice(1) >= 27 && a.charCodeAt(0) < 72);
   ok(!hitF.length, "writes formula cells: " + hitF.map((c) => c[0]).join(", "));
   const want = { F3: model.url, K2: model.notes, D9: 450000, C10: 0.1, D12: 0.0725, C14: 0.03, D26: 70000, E26: 85000, F26: 100000, E5: "Furniture / Decor / Essentials", F5: 50000,
-    E16: "Misc", F16: 25000, I5: 100, I14: 900, K14: 275, L14: 6, H26: "https://www.airbnb.com/rooms/2", I26: 102564, H27: "https://www.airbnb.com/rooms/1", I27: 81594, J27: 3, K27: 8, L27: 403.77,
+    E16: "Misc", F16: 25000, K12: 4, L12: 2400, I14: B4.taxes, I15: B4.insurance, K14: B4.cleaning, L14: B4.turns, H26: "https://www.airbnb.com/rooms/2", I26: 102564, H27: "https://www.airbnb.com/rooms/1", I27: 81594, J27: 3, K27: 8, L27: 403.77,
     M27: 0.7151, N27: 1, O27: 1, P27: 0, V27: "[Location match] 0.6 mi from 1 Test Rd", H28: "", V40: "" };
   const off = Object.entries(want).filter(([a, v]) => at[a] !== v).map(([a, v]) => a + " " + JSON.stringify(at[a]) + " (want " + JSON.stringify(v) + ")");
   ok(!off.length, "values: " + off.join("; "));
-  ok(!("I12" in at) && cells.length === 2 + 4 + 30 + 14 + 2 + 3 + 225, cells.length + " cells, expected 280 (cleaning is a formula)");
+  ok(!("I12" in at) && cells.length === 2 + 4 + 30 + 2 + 14 + 2 + 3 + 225, cells.length + " cells, expected 282 (cleaning is a formula)");
+  // OPEX amounts and cleaning cost / turns carry their line, so the page can leave the size-driven ones to the tab's formulas.
+  const tagged = cells.filter((c) => c.length === 3);
+  ok(tagged.length === 16 && tagged.some((c) => c[0] === "I6" && c[2].trim() === "Utilities") && tagged.some((c) => c[0] === "K14" && c[2] === "cleaningCost"), "OPEX cells don't carry their line");
+  const sized = (inp) => tagged.filter(([, v, k]) => (k === "cleaningCost" || k === "cleaningTurns" || R.isSizeLine(k)) && !R.followsSize(inp, k, v)).map((c) => c[0]);
+  const typedOver = JSON.parse(JSON.stringify(model));
+  typedOver.opex.find((x) => x.label === "Utilities").amount = 999;
+  const forced = C.sheetCells(TT, typedOver).filter((c) => c.length === 3).filter(([, v, k]) => (k === "cleaningCost" || k === "cleaningTurns" || R.isSizeLine(k)) && !R.followsSize(typedOver, k, v)).map((c) => c[0]);
+  ok(!sized(model).length && forced.join() === "I6", "lines sent over the tab's formulas: " + JSON.stringify({ atDefaults: sized(model), afterTypingUtilities: forced }));
   // Typed back into the template, the cells give the same sheet the page shows (Download UW CSV), input row for input row.
   const rows = C.parse(TT).rows.map((r) => r.slice());
   cells.forEach(([a, v]) => { const r = +a.slice(1) - 1, c = a.charCodeAt(0) - 65; rows[r][c] = v; });
