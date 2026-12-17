@@ -48,6 +48,24 @@
    "gid": 105001,
    "role": "property",
    "file": "UW'ing - 105.csv"
+  },
+  {
+   "name": "106",
+   "gid": 106001,
+   "role": "property",
+   "file": "UW'ing - 106.csv"
+  },
+  {
+   "name": "107",
+   "gid": 107001,
+   "role": "property",
+   "file": "UW'ing - 107.csv"
+  },
+  {
+   "name": "108",
+   "gid": 108001,
+   "role": "property",
+   "file": "UW'ing - 108.csv"
   }
  ]
 }

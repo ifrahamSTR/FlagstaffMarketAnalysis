@@ -6,6 +6,9 @@ Link,Property Address,City,ST,Analyst,PP,Cash Needed,PRR,Low,Mid,High,L,M,H
 ,,,,,,,,,,,,,
 101,"2733 Arido Ovi, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$795,000","$236,600",11%,"$86,000","$90,000","$100,000",-3.8%,-2.8%,0.8%
 102,"2763 Toho Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$715,000","$226,200",11%,"$70,000","$80,000","$90,000",-8.6%,-4.9%,-1.1%
-103,"2156 Lohali Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$385,000","$183,300",14%,"$35,500","$55,000","$72,000",-14.8%,-5.0%,3.5%
-104,"2780 Chaco Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$479,500","$189,085",8%,"$31,500","$39,500","$76,500",-19.6%,-16.1%,2.7%
-105,"2829 Chaco Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$689,000","$222,820",9%,"$47,500","$59,500","$72,000",-17.9%,-13.2%,-8.3%
+103,"2156 Lohali Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$385,000","$218,300",21%,"$70,000","$80,000","$90,000",3.4%,7.3%,11.2%
+104,"2780 Chaco Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$479,500","$217,085",15%,"$60,000","$70,000","$80,000",-3.9%,0.0%,4.0%
+105,"2829 Chaco Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$689,000","$222,820",12%,"$80,000","$85,000","$95,000",-3.3%,-1.7%,2.1%
+106,"2733 Arido Ovi, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$795,000","$270,100",13%,"$90,000","$100,000","$110,000",-4.1%,-1.1%,2.0%
+107,"945 Osage, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$489,900","$198,437",13%,"$55,000","$62,000","$70,000",-7.2%,-4.4%,-1.0%
+108,"2553 Mesa Trl, Flagstaff, AZ 86005",Flagstaff,AZ,Ifraham,"$595,000","$215,100",17%,"$90,000","$100,000","$110,000",1.1%,5.0%,8.8%

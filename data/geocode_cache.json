@@ -5,6 +5,12 @@
   "matched": "2156 LOHALI TRL, FLAGSTAFF, AZ, 86005",
   "nMatches": 1
  },
+ "2553 Mesa Trl, Flagstaff, AZ 86005": {
+  "lat": 35.100273,
+  "lng": -111.692295,
+  "matched": "2553 MESA TRL, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ },
  "2733 Arido Ovi, Flagstaff, AZ 86005": {
   "lat": 35.101243,
   "lng": -111.699028,
@@ -27,6 +33,12 @@
   "lat": 35.100482,
   "lng": -111.699904,
   "matched": "2829 CHACO TRL, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ },
+ "945 Osage, Flagstaff, AZ 86005": {
+  "lat": 35.086242,
+  "lng": -111.66734,
+  "matched": "945 OSAGE, FLAGSTAFF, AZ, 86005",
   "nMatches": 1
  }
 }
