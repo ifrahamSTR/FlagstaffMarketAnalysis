@@ -1,6 +1,6 @@
 {
  "spreadsheetId": "16gnKqzsVvPEi9aPtOAEBW9acj8RH3OJ4TREBQU7t_qw",
- "synced": "2026-12-17",
+ "synced": "2026-12-18",
  "tabs": [
   {
    "name": "Main_Sheet",
@@ -18,6 +18,36 @@
    "gid": 410000001,
    "role": "defaults",
    "file": "opex_defaults.csv"
+  },
+  {
+   "name": "101",
+   "gid": 101001,
+   "role": "property",
+   "file": "UW'ing - 101.csv"
+  },
+  {
+   "name": "102",
+   "gid": 102001,
+   "role": "property",
+   "file": "UW'ing - 102.csv"
+  },
+  {
+   "name": "103",
+   "gid": 103001,
+   "role": "property",
+   "file": "UW'ing - 103.csv"
+  },
+  {
+   "name": "104",
+   "gid": 104001,
+   "role": "property",
+   "file": "UW'ing - 104.csv"
+  },
+  {
+   "name": "105",
+   "gid": 105001,
+   "role": "property",
+   "file": "UW'ing - 105.csv"
   }
  ]
 }

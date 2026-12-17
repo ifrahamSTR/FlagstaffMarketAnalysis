@@ -1,6 +1,6 @@
 # Flagstaff, AZ — Underwriting map & comp picker
 
-Static site (no build step for the page): the Santa Rosa Beach / Gulf Shores **Underwritten Properties** page (`underwritten.html`) ported to Flagstaff and reworked for picking comps. `index.html` forwards to `underwritten.html`, keeping any `#p=` link. There are no UW sheets yet: **+ Add listing** puts a Zillow listing on the map to rank its comps, build a comp set and download a UW CSV.
+Static site (no build step for the page): the Santa Rosa Beach / Gulf Shores **Underwritten Properties** page (`underwritten.html`) ported to Flagstaff and reworked for picking comps. `index.html` forwards to `underwritten.html`, keeping any `#p=` link. Tabs 101–105 of the Google Sheet (five Kachina Village homes, added 2026-12-18) are underwritten on the map; **+ Add listing** puts a Zillow listing on the map to rank its comps, build a comp set and download a UW CSV.
 
 ## What is new on this page
 

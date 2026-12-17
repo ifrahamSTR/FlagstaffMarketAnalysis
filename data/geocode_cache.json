@@ -1,1 +1,32 @@
-{}
+{
+ "2156 Lohali Trl, Flagstaff, AZ 86005": {
+  "lat": 35.105173,
+  "lng": -111.689915,
+  "matched": "2156 LOHALI TRL, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ },
+ "2733 Arido Ovi, Flagstaff, AZ 86005": {
+  "lat": 35.101243,
+  "lng": -111.699028,
+  "matched": "2733 ARIDO OVI, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ },
+ "2763 Toho Trl, Flagstaff, AZ 86005": {
+  "lat": 35.087082,
+  "lng": -111.698522,
+  "matched": "2763 TOHO TRL, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ },
+ "2780 Chaco Trl, Flagstaff, AZ 86005": {
+  "lat": 35.09955,
+  "lng": -111.699894,
+  "matched": "2780 CHACO TRL, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ },
+ "2829 Chaco Trl, Flagstaff, AZ 86005": {
+  "lat": 35.100482,
+  "lng": -111.699904,
+  "matched": "2829 CHACO TRL, FLAGSTAFF, AZ, 86005",
+  "nMatches": 1
+ }
+}
