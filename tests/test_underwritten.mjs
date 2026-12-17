@@ -133,6 +133,8 @@ G.init(GEO, listings);
   ok(a && a.street === "1234 N Fort Valley Rd" && a.city === "Flagstaff" && a.state === "AZ" && a.zip === "86001" && a.zpid === "232874173", "Zillow slug not read: " + JSON.stringify(a));
   const k = G.zillowAddress("https://www.zillow.com/homedetails/1-Toho-Trl-Kachina-Village-AZ-86001/1_zpid/");
   ok(k && k.city === "Kachina Village" && k.street === "1 Toho Trl", "two-word city not read: " + JSON.stringify(k));
+  const rb = G.zillowAddress("https://www.zillow.com/homes/2733-Arido-Ovi,-Flagstaff,-AZ-86005_rb/");
+  ok(rb && rb.street === "2733 Arido Ovi" && rb.city === "Flagstaff" && rb.zip === "86005" && rb.zpid === null, "Zillow address-search link not read: " + JSON.stringify(rb));
   const pl = UW.properties.map((p) => [p, G.classify(p.geo.lat, p.geo.lng)]);
   ok(pl.every(([p, c]) => c.area === p.place.area), "a target's area differs between the browser and the build");
 }

@@ -82,7 +82,9 @@
   function zillowAddress(url) {
     let path = "";
     try { path = new URL(url).pathname; } catch (e) { return null; }
-    const m = path.match(/\/homedetails\/([^/]+)\/(\d+)_zpid/);
+    let m = path.match(/\/homedetails\/([^/]+)\/(\d+)_zpid/);
+    // Zillow's address search link: /homes/2733-Arido-Ovi,-Flagstaff,-AZ-86005_rb/ (no zpid)
+    if (!m) { const h = path.match(/\/homes\/([^/]+?)_rb\/?$/); if (h) m = [h[0], h[1].replace(/,/g, ""), null]; }
     if (!m) return null;
     let tok = m[1].split("-");
     let state = "AZ", zip = null;

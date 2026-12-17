@@ -547,6 +547,8 @@ def address_from_url(url):
     path = urllib.parse.urlsplit(url).path
     m = re.search(r"/homedetails/([^/]+)/(\d+)_zpid", path)
     slug, zpid = (m.group(1), m.group(2)) if m else (path.strip("/").split("/")[-1], None)
+    if not m:  # Zillow's address search link: /homes/2733-Arido-Ovi,-Flagstaff,-AZ-86005_rb/
+        slug = re.sub(r"_rb$", "", slug.replace(",", ""))
     tok = slug.split("-")
     if len(tok) >= 4 and re.fullmatch(r"[A-Z]{2}", tok[-2]) and re.fullmatch(r"\d{5}", tok[-1]):
         state, zp, rest = tok[-2], tok[-1], tok[:-2]
@@ -785,6 +787,7 @@ def classify(url):
 
 # Self-checks on the classifier (cheap; run every build).
 assert classify("https://www.zillow.com/homedetails/1-Main-St-Flagstaff-AZ-86001/12345678_zpid/")["cls"] == "zillow"
+assert address_from_url("https://www.zillow.com/homes/2733-Arido-Ovi,-Flagstaff,-AZ-86005_rb/")["address"] == "2733 Arido Ovi, Flagstaff, AZ 86005"
 assert classify("Beach house with pool - Houses for Rent in Flagstaff, Arizona, United States - Airbnb")["cls"] == "badurl"
 assert classify("https://www.airbnb.com/rooms/" + listings[0]["id"])["cls"] in VALID
 
