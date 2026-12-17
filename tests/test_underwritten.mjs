@@ -310,5 +310,41 @@ console.log("\nSTANDARD OPEX LINES: every new sheet carries all fifteen, priced 
   console.log("  " + (empty.length ? "FAIL" : "ok  ") + " " + UW.templateFile + ": " + shown.join(" · "));
 }
 
+// ---------------------------------------------------------------------------
+console.log("\nGOOGLE SHEET: the cells the page writes into a tab made from the Template\n");
+{
+  const bad = (m) => fail("Google Sheet cells: " + m);
+  // The Template tab's formula cells above the amortization block (read from the Google Sheet, 2026-12-17).
+  const FORMULAS = new Set(["D10", "D11", "I12", "D14", "D17", "D20", "F20", "I20"]);
+  const GS = UW.gsheet;
+  ok(GS && GS.id && GS.url && GS.templateGid != null && UW.templateFile === "UW'ing - template (Google Sheet).csv", "the page's template is not the Google Sheet's Template tab");
+  const TT = tpl(UW.templateFile), T0 = UW.templates.find((t) => t.file === UW.templateFile);
+  const inputs = R.withStandardOpex(Object.assign(JSON.parse(JSON.stringify(T0.inputs)), { setup: R.withStandardSetup(T0.inputs.setup) }));
+  const comps = [{ url: "https://www.airbnb.com/rooms/1", revenue: 81594, bedrooms: 3, sleeps: 8, adr: 403.77, occupancy: 0.7151, flags: { hot_tub: 1, fire_pit: 1 }, notes: "[Location match] 0.6 mi from 1 Test Rd" },
+    { url: "https://www.airbnb.com/rooms/2", revenue: 102564, bedrooms: 4, sleeps: 10, adr: 512.5, occupancy: 0.55, flags: {}, notes: "" }];
+  const model = Object.assign(inputs, { notes: "Property Details:\n-- Bed / Bath (projected): 4 / 3", url: "https://www.zillow.com/homedetails/1-Test-Rd/1_zpid/", price: 450000,
+    revenue: { low: 70000, mid: 85000, high: 100000 }, comps });
+  const cells = C.sheetCells(TT, model), at = Object.fromEntries(cells);
+  ok(cells.length === new Set(cells.map((c) => c[0])).size, "a cell is written twice");
+  const hitF = cells.filter(([a]) => FORMULAS.has(a) || +a.slice(1) >= 27 && a.charCodeAt(0) < 72);
+  ok(!hitF.length, "writes formula cells: " + hitF.map((c) => c[0]).join(", "));
+  const want = { F3: model.url, K2: model.notes, D9: 450000, C10: 0.1, D12: 0.0725, C14: 0.03, D26: 70000, E26: 85000, F26: 100000, E5: "Furniture / Decor / Essentials", F5: 50000,
+    E16: "Misc", F16: 25000, I5: 100, I14: 900, K14: 275, L14: 6, H26: "https://www.airbnb.com/rooms/2", I26: 102564, H27: "https://www.airbnb.com/rooms/1", I27: 81594, J27: 3, K27: 8, L27: 403.77,
+    M27: 0.7151, N27: 1, O27: 1, P27: 0, V27: "[Location match] 0.6 mi from 1 Test Rd", H28: "", V40: "" };
+  const off = Object.entries(want).filter(([a, v]) => at[a] !== v).map(([a, v]) => a + " " + JSON.stringify(at[a]) + " (want " + JSON.stringify(v) + ")");
+  ok(!off.length, "values: " + off.join("; "));
+  ok(!("I12" in at) && cells.length === 2 + 4 + 30 + 14 + 2 + 3 + 225, cells.length + " cells, expected 280 (cleaning is a formula)");
+  // Typed back into the template, the cells give the same sheet the page shows (Download UW CSV), input row for input row.
+  const rows = C.parse(TT).rows.map((r) => r.slice());
+  cells.forEach(([a, v]) => { const r = +a.slice(1) - 1, c = a.charCodeAt(0) - 65; rows[r][c] = v; });
+  const page = C.parse(C.exportSheet(TT, model)).rows, L = C.locate(page);
+  const num = (s) => { const t = C.typed(s); return typeof t === "number" ? Math.round(t * 1e4) / 1e4 : t; };
+  const diff = [];
+  cells.forEach(([a]) => { const r = +a.slice(1) - 1, c = a.charCodeAt(0) - 65; if (num(rows[r][c]) !== num(page[r][c])) diff.push(a); });
+  ok(!diff.length, "cells that differ from the page's sheet: " + diff.join(", "));
+  ok([" $ 1,234 ", " $ (5)", " $ -   ", "71.51%", "$403.77", "-$1,000.50", "6", "6.25", "1.3 Million", "1,23", "12/1"].map(C.typed).join("|") === "1234|-5|0|0.7151|403.77|-1000.5|6|6.25|1.3 Million|1,23|12/1", "typed() reads a value wrong");
+  console.log("  " + (failures ? "    " : "ok  ") + " " + cells.length + " input cells (A1 -> value) land where the page's Sheet tab has them; no formula cell is written (cleaning, totals, returns, amortization stay formulas); values round-trip");
+}
+
 console.log(`\n${failures ? failures + " FAILURE" + (failures === 1 ? "" : "S") : "All " + checks + " checks passed"}.`);
 process.exit(failures ? 1 : 0);

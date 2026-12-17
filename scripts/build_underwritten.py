@@ -949,7 +949,8 @@ for p in properties:
 # layout and the team's financing and tax assumptions carry over (down payment, rate, closing,
 # amortization, OPEX range, PM fee, appreciation, land / bonus / tax rate). The template is a
 # sheet from another market (Island Park file 112), so its own setup items, OPEX amounts and cleaning cost are left blank for
-# this market's numbers (the five standard setup lines stay); OPEX keeps its line labels.
+# this market's numbers (the five standard setup lines stay); OPEX keeps its line labels. Since 2026-12-17 the
+# template is the Google Sheet's "Template" tab (scripts/sync_gsheet.py), already set to those standard values.
 templates = []
 for tp in sorted(TEMPLATE_DIR.glob("*.csv")):
     t = parse_sheet(tp)
@@ -1052,7 +1053,29 @@ with open(REPORTS / "comp_audit.csv", "w", newline="", encoding="utf-8") as fh:
                     "yes" if r["bedroomsChanged"] else "", other_ch, " | ".join(r["appearsIn"]),
                     " | ".join(f"{c['id']} ({CLASS_LABEL[c['cls']]})" for c in r["candidates"])])
 
+# The Google Sheet the sheets come from (underwriting/gsheet.json; tab ids from scripts/sync_gsheet.py).
+GS_CFG = json.loads((ROOT / "underwriting" / "gsheet.json").read_text()) if (ROOT / "underwriting" / "gsheet.json").exists() else None
+GS_TABS = json.loads((ROOT / "underwriting" / "gsheet_tabs.json").read_text()) if (ROOT / "underwriting" / "gsheet_tabs.json").exists() else None
+gsheet = None
+if GS_CFG:
+    tabs_ = [t for t in (GS_TABS or {}).get("tabs", []) if (GS_TABS or {}).get("spreadsheetId") == GS_CFG["spreadsheetId"]]
+    by_file = {t["file"]: t for t in tabs_ if t.get("file")}
+    role = lambda r: next((t["gid"] for t in tabs_ if t["role"] == r), None)  # noqa: E731
+    gsheet = {"id": GS_CFG["spreadsheetId"], "title": GS_CFG.get("title"), "url": f"https://docs.google.com/spreadsheets/d/{GS_CFG['spreadsheetId']}/edit",
+              "mainGid": role("main"), "templateGid": role("template"), "templateTab": GS_CFG.get("templateTab", "Template"),
+              "firstTab": GS_CFG.get("firstTab", 101), "bridgeUrl": GS_CFG.get("bridgeUrl") or "",
+              "synced": (GS_TABS or {}).get("synced"), "tabs": {t["name"]: t["gid"] for t in tabs_}}
+    for p_ in properties:
+        for v in p_["versions"]:
+            t = by_file.get(v["file"])
+            v["tab"], v["gid"] = (t["name"], t["gid"]) if t else (None, None)
+            if not t:
+                validation["parse"].append({"file": v["file"], "issue": "no tab for this file in the Google Sheet (run scripts/sync_gsheet.py)"})
+    for t in templates:
+        t["gid"] = by_file.get(t["file"], {}).get("gid")
+
 dump(DATA / "underwritten.json", {
+    "gsheet": gsheet,
     "generatedFrom": {"csvFolder": "underwriting/source_csv", "files": [p.name for p in files], "workbook": mc.XLSX.name, "snapshot": mc.SNAPSHOT,
                       "local": LOCAL_P.name if LOCAL_P.exists() else None},
     "compHeader": DEFAULT_HEADER, "sheetFlags": DEFAULT_FLAGS, "flagColumns": FLAG_COL, "templateFile": TEMPLATE_FILE, "templates": templates,

@@ -242,7 +242,7 @@
       '<button type="button" class="uw-btn uw-btn--small" data-act="show"' + (p.geo ? "" : " disabled") + ">Show on map</button>" +
       '<button type="button" class="uw-btn uw-btn--small uw-btn--ghost" data-act="copy-comps"' + (v.comps.length ? "" : " disabled") + ">Copy comps</button>" +
       '<button type="button" class="uw-btn uw-btn--small uw-btn--ghost" data-act="copy-rev">Copy revenue cases</button>' +
-      '<button type="button" class="uw-btn uw-btn--small uw-btn--primary" data-act="csv">Download UW CSV</button>' +
+      '<button type="button" class="uw-btn uw-btn--small uw-btn--primary" data-act="csv">Download UW CSV</button>' + UW.gs.actionsHtml(p, v) +
       (p.kind === "new" ? '<button type="button" class="uw-btn uw-btn--small uw-btn--ghost" data-act="edit-listing">Edit listing details</button><button type="button" class="uw-btn uw-btn--small uw-btn--ghost" data-act="promote"' +
         (p.listing.downloaded ? "" : ' disabled title="Download the UW CSV first"') + ">Promote to underwritten</button>" : "") +
       (p.kind === "promoted" ? '<button type="button" class="uw-btn uw-btn--small uw-btn--ghost" data-act="edit-listing">Edit listing details</button><button type="button" class="uw-btn uw-btn--small uw-btn--ghost" data-act="demote">Move back to new listings</button>' : "") +
@@ -477,6 +477,8 @@
       case "copy-comps": UW.actions.copyComps(p.id, v.label); break;
       case "copy-rev": UW.actions.copyRevenue(p.id, v.label); break;
       case "csv": UW.actions.downloadCsv(p.id, v.label); break;
+      case "gs-create": UW.gs.create(p.id); break;
+      case "gs-push": UW.gs.push(p.id, v.label); break;
       case "revert":
         if (confirm("Discard the edits to file " + v.label + " for " + p.street + " and go back to the sheet’s own numbers and comps?")) { UW.revert(p.id, v.label); C.renderCard(p.id); }
         break;

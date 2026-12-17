@@ -232,7 +232,9 @@
   S.html = function (p, v) {
     const isUW = p.kind === "underwritten", file = fileOf(p, v);
     const edited = v.source !== "sheet";
+    const gt = UW.gs.tabOf(p, v);
     return '<div class="sh-legend"><p><strong>' + E(file.replace(/\.csv$/, "")) + "</strong>" + (isUW ? "" : " <span class=\"muted\">(the template, with this listing’s inputs)</span>") +
+      (gt && gt.gid != null ? ' · <a href="' + E(UW.gs.url(gt.gid)) + '" target="_blank" rel="noopener">Google Sheet tab ' + E(gt.tab) + " ↗</a>" : "") +
       ' · every cell as the CSV has it, columns A–V. <span class="sh-swatch" aria-hidden="true"></span>Yellow cells are inputs: click one to edit it, and the totals and returns update as you type. The comp table works like Google Sheets: paste rows copied from Sheets or Excel into any cell and they fill right and down; drag, Shift+click or click a row number to select, then copy, cut or Delete; arrows and Enter move between cells. A row with a Listing URL is a comp; the rows are put back in revenue order the next time the sheet is opened.</p>' +
       '<p class="sh-legend__edited"' + (edited ? "" : " hidden") + ">Edited: totals and returns are recalculated here. The amortization block stays as the sheet wrote it, and Download UW CSV copies it byte for byte.</p></div>" +
       '<div class="uw-sheet" data-pid="' + E(p.id) + '" data-label="' + E(v.label) + '"><p class="uw-hint">Loading the sheet…</p></div>';

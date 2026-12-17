@@ -20,7 +20,7 @@
 /* global UWMath, UWGeo, UWCsv, UWRules */
 (function () {
   const UW = (window.UW = {});
-  UW.VERSION = "20261126-fl1";
+  UW.VERSION = "20261217-gs1";
   const LS_KEY = "flagstaffUW.v1";
 
   // ---------------------------------------------------------------------------
@@ -192,7 +192,11 @@
     const map = new Map();
     committed().listings.forEach((l) => { if (!del.has(l.id)) map.set(l.id, l); });
     UW.local.listings.forEach((l) => map.set(l.id, l));
-    return [...map.values()];
+    // Once its Google tab is synced in (scripts/sync_gsheet.py), a listing created from this page shows only as that
+    // underwritten target (same tab, or same Zillow id); it stays in this browser's storage.
+    const tabs = new Set(), ids = new Set();
+    UW.data.uw.properties.forEach((p) => { ids.add(String(p.id)); p.versions.forEach((v) => { if (v.tab) tabs.add(v.tab); }); });
+    return [...map.values()].filter((l) => !(l.gsheet && tabs.has(l.gsheet.tab)) && !(l.zpid && ids.has(String(l.zpid))));
   }
   function ownListing(id) {
     let l = UW.local.listings.find((x) => x.id === id);

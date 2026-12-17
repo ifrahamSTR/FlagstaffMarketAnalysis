@@ -280,5 +280,53 @@
       .concat(flags.map((f) => (c.flags && c.flags[f] ? 1 : 0)), [clean(c.notes)]).join("\t")).join("\n");
   }
 
-  return { COMP_HEADER, SHEET_FLAGS, FLAG_COL, flagsOfHeader, parse, serializeRow, locate, placeSetup, exportSheet, amortBlock, compsTSV, compsInOrder, sortComps, acct, pctCell, dollars2 };
+  // ---- Google Sheet input cells ---------------------------------------------------
+  const A1 = (r, c) => String.fromCharCode(65 + c) + (r + 1);
+  /** A cell's text as the value to type into Google Sheets: " $ 1,234 " -> 1234, " $ (5) " -> -5, " $ -   " -> 0,
+   *  "71.51%" -> 0.7151, "$403.77" -> 403.77, "6" -> 6; other text stays text; "" stays "" (clears the cell). */
+  function typed(text) {
+    const t = String(text == null ? "" : text);
+    const s = t.trim();
+    if (!s) return "";
+    if (/^\$\s*-$/.test(s)) return 0;
+    const m = s.match(/^(-)?\$?\s*(\()?(-)?\$?\s*([\d,]+(?:\.\d+)?)\)?\s*(%)?$/);
+    if (!m || !/\d/.test(m[4]) || (m[4].includes(",") && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(m[4]))) return t;
+    let v = Number(m[4].replace(/,/g, ""));
+    if (m[1] || m[2] || m[3]) v = -v;
+    if (m[5]) v = Math.round(v * 1e6) / 1e8;
+    return v;
+  }
+  /**
+   * The input cells of a sheet as [A1, value] pairs, to write into a Google Sheet tab made from the
+   * Template: exactly the cells exportSheet() fills (notes, property URL, price, down payment %, rate,
+   * closing %, the setup list, the OPEX amounts except Cleaning (a formula), cleaning cost and turns,
+   * Low/Mid/High revenue, the 15 comp rows), with the values the page shows. Formula cells are never
+   * listed, so the tab's own formulas recalculate from these inputs.
+   */
+  function sheetCells(sourceText, model) {
+    const rows = parse(exportSheet(sourceText, model)).rows;
+    const L = locate(rows);
+    const out = [], put = (r, c) => out.push([A1(r, c), typed((rows[r] || [])[c])]);
+    const keep = (r, c, raw) => out.push([A1(r, c), raw == null ? "" : String(raw)]);
+    keep(L.notes[0], L.notes[1], (rows[L.notes[0]] || [])[L.notes[1]]);
+    keep(L.url[0], L.url[1], (rows[L.url[0]] || [])[L.url[1]]);
+    [L.price, L.dpPct, L.rate, L.closingPct].forEach((rc) => put(rc[0], rc[1]));
+    for (let i = L.setup.first; i <= L.setup.last; i++) { keep(i, L.setup.col, (rows[i] || [])[L.setup.col]); put(i, L.setup.col + 1); }
+    for (let i = L.opex.first; i <= L.opex.last; i++) {
+      const lab = norm((rows[i] || [])[L.opex.col]);
+      if (lab && lab !== "cleaning") put(i, L.opex.col + 1);
+    }
+    put(L.cleaningCost[0], L.cleaningCost[1]);
+    put(L.cleaningTurns[0], L.cleaningTurns[1]);
+    L.revenue.forEach((rc) => put(rc[0], rc[1]));
+    for (let i = L.comps.first; i <= L.comps.last; i++) {
+      for (let k = 0; k < 15; k++) {
+        const c = L.comps.col + k;
+        if (k === 0 || k === 14) keep(i, c, (rows[i] || [])[c]); else put(i, c);
+      }
+    }
+    return out;
+  }
+
+  return { COMP_HEADER, SHEET_FLAGS, FLAG_COL, flagsOfHeader, parse, serializeRow, locate, placeSetup, exportSheet, amortBlock, compsTSV, compsInOrder, sortComps, acct, pctCell, dollars2, typed, sheetCells };
 });

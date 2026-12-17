@@ -908,3 +908,11 @@ td.sh-in.sh-block { vertical-align: top !important; }
 .sh-t tbody tr:has(td.sh-comp) > th.sh-row { cursor: e-resize; }
 .sh-t td.sh-comp .sh-input { cursor: cell; }
 .sh-t td.sh-comp .sh-input:focus { cursor: text; }
+
+/* The market's Google Sheet (js/underwritten/uw-gsheet.js) */
+.uw-gsbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 14px; padding: 9px 14px; max-width: 1000px;
+  border: 1px solid var(--color-border, #d9dee5); border-left: 4px solid #188038; border-radius: 8px; background: var(--color-surface, #fff); font-size: 0.86rem; }
+.uw-gsbar__k { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #188038; }
+.uw-gsbar a { text-decoration: none; }
+.uw-gsbar a:hover { text-decoration: underline; }
+.uw-gsbar .uw-linkbtn { margin-left: auto; }

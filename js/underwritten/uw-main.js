@@ -19,8 +19,10 @@
       tile(nl.length, nl.length === 1 ? "acquisition target added so far (new listing)" : "acquisition targets added so far (new listings)")) +
       tile(F.k(C.marketMedian), "median revenue potential; top 25% from " + F.k(C.marketP75) + ", top 10% from " + F.k(C.marketP90));
     const files = UW.data.uw.generatedFrom.files.map((f) => (f.match(/- (\d+)/) || [])[1]).filter((x, i, a) => x && a.indexOf(x) === i);
-    document.getElementById("uw-footer").innerHTML = (files.length ? "Underwriting from the “UW’ing” Google Sheets (files " + files.join(", ") + "). " :
-      "No underwriting sheets yet. ") +
+    const gsh = UW.data.uw.gsheet;
+    const book = gsh ? '<a href="' + UW.esc(gsh.url) + '" target="_blank" rel="noopener">' + UW.esc(gsh.title) + "</a>" : "the “UW’ing” Google Sheets";
+    document.getElementById("uw-footer").innerHTML = (files.length ? "Underwriting from " + book + " (tabs " + files.join(", ") + (gsh && gsh.synced ? "; synced " + gsh.synced : "") + "). " :
+      "No underwriting sheets yet" + (gsh ? " in " + book : "") + ". ") +
       "Comps from " + UW.esc(C.source.split(",")[0]) + ", snapshot " + UW.esc(C.snapshot) + ", entire homes only. Revenue figures are gross Revenue Potential; the revenue cases are the analyst’s own. " +
       'City limits: US Census TIGER. Peaks, Arizona Snowbowl and landmarks: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Basemaps: CARTO, Esri, OpenStreetMap.';
   }
@@ -54,6 +56,7 @@
     UW.addApi.init();
     UW.checksApi.init();
     UW.listApi.init();
+    UW.gs.init();
     UWZillow.init(UW);
     renderHero();
     initNav();
